@@ -3,6 +3,7 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { PROFILE, PROJECTS, SKILLS, type SkillProof } from "@/lib/portfolio-data";
+import { TechIcon } from "../ui/TechIcons";
 
 type NodeKind = "domain" | "skill" | "project";
 
@@ -490,7 +491,10 @@ export function SkillGraph({
                             : "border-[#27272A] bg-[#0A0A0C] text-zinc-200 hover:border-primary/60"
                     }`}
                   >
-                    <span>{skill.name}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <TechIcon name={skill.name} className="h-4 w-4 shrink-0" />
+                      <span>{skill.name}</span>
+                    </span>
                     <span
                       className={`text-[10px] ${
                         isFocus

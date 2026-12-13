@@ -95,13 +95,28 @@ Since `studyforge.adityapraja.in` is already in use, keep its existing DNS recor
 
 1. Open **Vercel → Portfolio Project → Settings → Domains**.
 2. Add `adityapraja.in` (Vercel will also offer to add `www.adityapraja.in` and redirect `www` → `adityapraja.in` — keep that redirect enabled).
-3. In your domain registrar's DNS settings (or Cloudflare/Namecheap/GoDaddy DNS), add the exact records Vercel displays in the Domains panel (typically):
-   - **Apex (`@` / `adityapraja.in`)**: `A` record pointing to the IPv4 address shown in Vercel (typically `76.76.21.21` or project-specific IP shown in your Vercel Domains screen).
-   - **WWW (`www`)**: `CNAME` record pointing to the target shown in Vercel (typically `cname.vercel-dns.com` or project-specific CNAME).
-   - **Leave `studyforge` untouched**: Do **not** remove or overwrite your existing `studyforge` subdomain record.
-4. If using Cloudflare DNS in front of Vercel, set SSL/TLS mode to **Full (strict)** and keep Vercel verification `CNAME` records as **DNS only** (grey cloud) until SSL issues cleanly.
-5. Wait for Vercel to show **Valid Configuration** and auto-provision Let's Encrypt HTTPS certificates (usually 1–10 minutes).
-6. *(Optional)* If using Resend for `/api/contact`, you can also verify `adityapraja.in` in **Resend → Domains** and set `CONTACT_FROM_EMAIL=Aditya <contact@adityapraja.in>`.
+3. Update DNS using the exact records Vercel displays in the Domains panel.
+
+### GoDaddy DNS Steps (for `adityapraja.in`)
+
+1. Sign in to [GoDaddy Domain Portfolio](https://dcc.godaddy.com/domains) → click **`adityapraja.in`** → open the **DNS** tab (**DNS Records**).
+2. Check **Domain Forwarding** (scroll down under DNS): if **Forwarding** is active for `@` or `www`, delete/remove it so it does not override Vercel.
+3. Keep default **GoDaddy Nameservers** (if you use Cloudflare nameservers instead, edit DNS records in Cloudflare rather than GoDaddy).
+4. In the **DNS Records** table:
+   - **Root / Apex (`@`)**: Delete any old `Parked` `A` record for `@`, then add or edit:
+     - **Type**: `A`
+     - **Name**: `@`
+     - **Value**: `76.76.21.21` *(or the exact IPv4 address shown in Vercel → Domains)*
+     - **TTL**: `Default` (`1 Hour` / `600 seconds`)
+   - **WWW (`www`)**: Add or edit:
+     - **Type**: `CNAME`
+     - **Name**: `www`
+     - **Value**: `cname.vercel-dns.com` *(or the exact CNAME target shown in Vercel → Domains)*
+     - **TTL**: `Default`
+   - **Verification (`TXT`, if prompted by Vercel)**: Click **Add New Record** → `TXT`, set **Name** to `_vercel` (or exact Host shown in Vercel), and paste the **Value** provided by Vercel.
+   - **Keep `studyforge` untouched**: Do **not** edit or delete the existing `studyforge` record so `studyforge.adityapraja.in` stays live.
+5. Go back to **Vercel → Project Settings → Domains** and click **Refresh** — HTTPS certificates provision automatically once DNS propagates (typically 2–15 minutes).
+6. *(Optional)* If using Resend for `/api/contact`, you can verify `adityapraja.in` in **Resend → Domains** (by adding Resend's DKIM/SPF `TXT`/`MX` records in GoDaddy without touching `@`/`www`/`studyforge`) and set `CONTACT_FROM_EMAIL=Aditya <contact@adityapraja.in>`.
 
 ---
 
