@@ -23,7 +23,7 @@ const ASCII_MARK = [
   " /__/    \\__\\ ",
 ];
 
-const PALETTE_SWATCHES = ["#0A0A0C", "#27272A", "#756A9F", "#FF5A36", "#A1A1AA", "#FFFFFF"];
+const PALETTE_SWATCHES = ["#0A0A0C", "#27272A", "var(--accent)", "var(--primary)", "#A1A1AA", "#FFFFFF"];
 
 export function FastfetchCard() {
   return (
@@ -38,9 +38,9 @@ export function FastfetchCard() {
       {/* Terminal Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#27272A] bg-white/[0.015] px-4 py-2.5 font-mono text-[11px] font-semibold">
         <span className="text-white">
-          <span className="text-[#FF5A36]">adityapraja@linux</span>{" "}
-          <span className="text-[#756A9F]">~</span>{" "}
-          <span className="text-[#FF5A36]">$</span> fastfetch
+          <span className="text-primary">adityapraja@linux</span>{" "}
+          <span className="text-accent">~</span>{" "}
+          <span className="text-primary">$</span> fastfetch
         </span>
         <span className="border border-[#27272A] px-2 py-0.5 text-[10px] text-[#A1A1AA]">
           tty1 · zsh
@@ -52,7 +52,7 @@ export function FastfetchCard() {
         {/* Minimal Arch-style ASCII emblem */}
         <pre
           aria-hidden="true"
-          className="hidden select-none leading-[1.35] text-[#FF5A36] sm:block sm:border-r sm:border-[#27272A] sm:pr-6"
+          className="hidden select-none leading-[1.35] text-primary sm:block sm:border-r sm:border-[#27272A] sm:pr-6"
         >
           {ASCII_MARK.join("\n")}
         </pre>
@@ -60,7 +60,7 @@ export function FastfetchCard() {
         {/* System Specs */}
         <div className="min-w-0 space-y-2">
           <div className="border-b border-[#27272A] pb-1.5 text-[11px] font-bold">
-            <span className="text-[#FF5A36]">{PROFILE.handle}</span>
+            <span className="text-primary">{PROFILE.handle}</span>
             <span className="text-[#A1A1AA]">@</span>
             <span className="text-white">archlinux</span>
           </div>
@@ -68,10 +68,10 @@ export function FastfetchCard() {
           <dl className="space-y-1.5">
             {SPECS.map((spec) => (
               <div key={spec.key} className="flex flex-wrap items-baseline gap-x-2">
-                <dt className="w-16 shrink-0 text-[#756A9F]">{spec.key}:</dt>
+                <dt className="w-16 shrink-0 text-accent">{spec.key}:</dt>
                 <dd
                   className={
-                    spec.accent ? "font-semibold text-[#FF5A36]" : "text-zinc-200"
+                    spec.accent ? "font-semibold text-primary" : "text-zinc-200"
                   }
                 >
                   {spec.value}
@@ -96,21 +96,21 @@ export function FastfetchCard() {
       {/* LinkedIn & Resume Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#27272A] bg-white/[0.015] px-4 py-3 font-mono text-xs font-semibold">
         <span className="text-[#A1A1AA]">
-          <span className="text-[#FF5A36]">$</span> open --profile
+          <span className="text-primary">$</span> open --profile
         </span>
         <div className="flex flex-wrap items-center gap-2.5">
           <a
             href={PROFILE.linkedin}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 bg-[#FF5A36] px-3.5 py-2 text-[#0A0A0C] transition-colors hover:bg-[#FF7352]"
+            className="inline-flex items-center gap-1.5 bg-primary px-3.5 py-2 text-[#0A0A0C] transition-colors hover:bg-primary-hover"
           >
             <span>LinkedIn</span>
             <span aria-hidden="true">↗</span>
           </a>
           <a
             href={`mailto:${PROFILE.email}?subject=Resume%20Request%20-%20Portfolio`}
-            className="inline-flex items-center gap-1.5 border border-[#27272A] bg-[#0A0A0C] px-3.5 py-2 text-white transition-colors hover:border-[#756A9F]"
+            className="inline-flex items-center gap-1.5 border border-[#27272A] bg-[#0A0A0C] px-3.5 py-2 text-white transition-colors hover:border-accent"
           >
             <span>Request Resume</span>
             <span aria-hidden="true">✉</span>

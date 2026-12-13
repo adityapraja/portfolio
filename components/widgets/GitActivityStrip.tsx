@@ -118,16 +118,16 @@ export function GitActivityStrip() {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#27272A] bg-white/[0.015] px-4 py-2.5 font-mono text-[11px] font-semibold">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="text-white">
-            <span className="text-[#FF5A36]">$</span> git log --oneline -n {commits.length}
+            <span className="text-primary">$</span> git log --oneline -n {commits.length}
           </span>
           <span className="hidden text-[#27272A] sm:inline">|</span>
           <div className="flex flex-wrap items-center gap-3 text-[10px] text-[#A1A1AA]">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 bg-[#FF5A36]" />
+              <span className="h-1.5 w-1.5 bg-primary" />
               studyforge.prod
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 bg-[#756A9F]" />
+              <span className="h-1.5 w-1.5 bg-accent" />
               capacity-connect.prod
             </span>
           </div>
@@ -136,7 +136,7 @@ export function GitActivityStrip() {
         <span
           className={`border px-2 py-0.5 text-[10px] tracking-wider uppercase ${
             sourceMode === "live"
-              ? "border-[#FF5A36]/60 text-[#FF5A36]"
+              ? "border-primary/60 text-primary"
               : "border-[#27272A] text-[#A1A1AA]"
           }`}
         >
@@ -161,8 +161,8 @@ export function GitActivityStrip() {
               className="group flex flex-col gap-1 px-4 py-2.5 transition-colors hover:bg-white/[0.025] sm:flex-row sm:items-center sm:justify-between sm:gap-4"
             >
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="shrink-0 text-[#FF5A36]">{entry.sha}</span>
-                <span className="shrink-0 border border-[#27272A] px-1.5 py-0.5 text-[10px] font-semibold text-[#756A9F]">
+                <span className="shrink-0 text-primary">{entry.sha}</span>
+                <span className="shrink-0 border border-[#27272A] px-1.5 py-0.5 text-[10px] font-semibold text-accent">
                   {entry.repo}
                 </span>
                 <span className="truncate text-[#A1A1AA] transition-colors group-hover:text-white">
@@ -171,7 +171,7 @@ export function GitActivityStrip() {
               </div>
               <div className="flex shrink-0 items-center gap-2 text-[10px] text-[#A1A1AA]">
                 {age && <span>{age}</span>}
-                <span aria-hidden="true" className="text-[#FF5A36] opacity-70 group-hover:opacity-100">
+                <span aria-hidden="true" className="text-primary opacity-70 group-hover:opacity-100">
                   ↗
                 </span>
               </div>

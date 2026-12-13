@@ -3,8 +3,8 @@
 import React from "react";
 import { motion } from "motion/react";
 import { EXPERIENCE_ROLES } from "@/lib/portfolio-data";
-import { FastfetchCard } from "./FastfetchCard";
-import { SectionHeader } from "./SectionHeader";
+import { SectionHeader } from "../ui/SectionHeader";
+import { FastfetchCard } from "../widgets/FastfetchCard";
 
 export function ExperienceSection() {
   return (
@@ -28,20 +28,20 @@ export function ExperienceSection() {
               whileHover={{ x: 4 }}
               className={`relative flex flex-col gap-3 border bg-[#0A0A0C] p-5 transition-colors ${
                 item.highlight
-                  ? "border-[#FF5A36]/55 hover:border-[#FF5A36]"
-                  : "border-[#27272A] hover:border-[#756A9F]/80"
+                  ? "border-primary/55 hover:border-primary"
+                  : "border-[#27272A] hover:border-accent/80"
               }`}
             >
               {/* Square timeline marker */}
               <span
                 aria-hidden="true"
                 className={`absolute top-6 -left-[29px] h-2.5 w-2.5 border border-[#0A0A0C] sm:-left-[37px] ${
-                  item.highlight ? "bg-[#FF5A36]" : "bg-[#756A9F]"
+                  item.highlight ? "bg-primary" : "bg-accent"
                 }`}
               />
 
               <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs font-semibold">
-                <span className="text-[#FF5A36]">
+                <span className="text-primary">
                   {item.period} {"//"} {item.organization}
                 </span>
                 <span className="border border-[#27272A] bg-white/[0.02] px-2.5 py-0.5 text-[11px] text-[#A1A1AA]">

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { PROFILE } from "@/lib/portfolio-data";
-import { SectionHeader } from "./SectionHeader";
+import { SectionHeader } from "../ui/SectionHeader";
 
 interface GitHubStats {
   publicRepos: number;
@@ -19,7 +19,7 @@ interface LeetCodeStats {
   totals: { all: number; easy: number; medium: number; hard: number };
 }
 
-const LANG_COLORS = ["#FF5A36", "#756A9F", "#FFFFFF", "#A1A1AA"];
+const LANG_COLORS = ["var(--primary)", "var(--accent)", "#FFFFFF", "#A1A1AA"];
 
 const FALLBACK_GITHUB_REPOS = [
   { name: "StudyForge", language: "JavaScript", url: "https://github.com/adityapraja/StudyForge" },
@@ -202,13 +202,13 @@ export function StatsSection() {
         label: "Easy",
         solved: lc.solved.easy,
         total: Math.max(1, lc.totals.easy),
-        color: "#756A9F",
+        color: "var(--accent)",
       },
       {
         label: "Medium",
         solved: lc.solved.medium,
         total: Math.max(1, lc.totals.medium),
-        color: "#FF5A36",
+        color: "var(--primary)",
       },
       {
         label: "Hard",
@@ -218,8 +218,8 @@ export function StatsSection() {
       },
     ]
     : [
-      { label: "Easy", solved: 0, total: 1, color: "#756A9F" },
-      { label: "Medium", solved: 0, total: 1, color: "#FF5A36" },
+      { label: "Easy", solved: 0, total: 1, color: "var(--accent)" },
+      { label: "Medium", solved: 0, total: 1, color: "var(--primary)" },
       { label: "Hard", solved: 0, total: 1, color: "#FFFFFF" },
     ];
 
@@ -240,16 +240,16 @@ export function StatsSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
           transition={{ duration: 0.42 }}
-          className="flex flex-col justify-between border border-[#27272A] bg-[#0A0A0C] transition-colors hover:border-[#FF5A36]/60"
+          className="flex flex-col justify-between border border-[#27272A] bg-[#0A0A0C] transition-colors hover:border-primary/60"
         >
           {/* Terminal Top Bar */}
           <div className="flex items-center justify-between gap-2 border-b border-[#27272A] bg-white/[0.015] px-4 py-2.5 font-mono text-[11px] font-semibold">
             <span className="truncate text-white">
-              <span className="text-[#FF5A36]">$</span> gh api users/{PROFILE.handle}
+              <span className="text-primary">$</span> gh api users/{PROFILE.handle}
             </span>
             <span
               className={`shrink-0 border px-2 py-0.5 text-[10px] tracking-wider uppercase ${ghState === "live"
-                ? "border-[#FF5A36]/60 text-[#FF5A36]"
+                ? "border-primary/60 text-primary"
                 : "border-[#27272A] text-[#A1A1AA]"
                 }`}
             >
@@ -272,13 +272,13 @@ export function StatsSection() {
               </div>
               <div className="border border-[#27272A] bg-white/[0.015] p-3">
                 <div className="text-[10px] text-[#A1A1AA] uppercase">Stars</div>
-                <div className="mt-1 font-display text-xl font-bold text-[#FF5A36] tabular-nums">
+                <div className="mt-1 font-display text-xl font-bold text-primary tabular-nums">
                   {gh ? gh.totalStars : "—"}
                 </div>
               </div>
               <div className="border border-[#27272A] bg-white/[0.015] p-3">
                 <div className="text-[10px] text-[#A1A1AA] uppercase">Followers</div>
-                <div className="mt-1 font-display text-xl font-bold text-[#756A9F] tabular-nums">
+                <div className="mt-1 font-display text-xl font-bold text-accent tabular-nums">
                   {gh ? gh.followers : "—"}
                 </div>
               </div>
@@ -288,7 +288,7 @@ export function StatsSection() {
             <div className="space-y-2">
               <div className="flex items-center justify-between font-mono text-[11px] font-semibold">
                 <span className="text-[#A1A1AA] uppercase">Top Languages</span>
-                <span className="text-[#756A9F]">
+                <span className="text-accent">
                   {gh?.languages.length
                     ? `${gh.languages.length} primary`
                     : "TypeScript · JS"}
@@ -299,8 +299,8 @@ export function StatsSection() {
                 {(gh?.languages.length
                   ? gh.languages
                   : [
-                    { name: "JavaScript", pct: 55, color: "#FF5A36" },
-                    { name: "TypeScript", pct: 35, color: "#756A9F" },
+                    { name: "JavaScript", pct: 55, color: "var(--primary)" },
+                    { name: "TypeScript", pct: 35, color: "var(--accent)" },
                     { name: "Python", pct: 10, color: "#FFFFFF" },
                   ]
                 ).map((lang) => (
@@ -317,8 +317,8 @@ export function StatsSection() {
                 {(gh?.languages.length
                   ? gh.languages
                   : [
-                    { name: "JavaScript", pct: 55, color: "#FF5A36" },
-                    { name: "TypeScript", pct: 35, color: "#756A9F" },
+                    { name: "JavaScript", pct: 55, color: "var(--primary)" },
+                    { name: "TypeScript", pct: 35, color: "var(--accent)" },
                     { name: "Python", pct: 10, color: "#FFFFFF" },
                   ]
                 ).map((lang) => (
@@ -346,11 +346,11 @@ export function StatsSection() {
                     href={repo.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 border border-[#27272A] bg-white/[0.02] px-2.5 py-1 text-[11px] text-white transition-colors hover:border-[#FF5A36] hover:text-[#FF5A36]"
+                    className="inline-flex items-center gap-1.5 border border-[#27272A] bg-white/[0.02] px-2.5 py-1 text-[11px] text-white transition-colors hover:border-primary hover:text-primary"
                   >
                     <span>{repo.name}</span>
                     {repo.language && (
-                      <span className="text-[10px] text-[#756A9F]">
+                      <span className="text-[10px] text-accent">
                         · {repo.language}
                       </span>
                     )}
@@ -366,7 +366,7 @@ export function StatsSection() {
               href={PROFILE.github}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#FF5A36] transition-colors hover:text-[#FF7352]"
+              className="text-primary transition-colors hover:text-primary-hover"
             >
               Open GitHub ↗
             </a>
@@ -379,16 +379,16 @@ export function StatsSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
           transition={{ duration: 0.42, delay: 0.08 }}
-          className="flex flex-col justify-between border border-[#27272A] bg-[#0A0A0C] transition-colors hover:border-[#756A9F]/80"
+          className="flex flex-col justify-between border border-[#27272A] bg-[#0A0A0C] transition-colors hover:border-accent/80"
         >
           {/* Terminal Top Bar */}
           <div className="flex items-center justify-between gap-2 border-b border-[#27272A] bg-white/[0.015] px-4 py-2.5 font-mono text-[11px] font-semibold">
             <span className="truncate text-white">
-              <span className="text-[#FF5A36]">$</span> leetcode --user {PROFILE.handle}
+              <span className="text-primary">$</span> leetcode --user {PROFILE.handle}
             </span>
             <span
               className={`shrink-0 border px-2 py-0.5 text-[10px] tracking-wider uppercase ${lcState === "live"
-                ? "border-[#FF5A36]/60 text-[#FF5A36]"
+                ? "border-primary/60 text-primary"
                 : "border-[#27272A] text-[#A1A1AA]"
                 }`}
             >
@@ -423,7 +423,7 @@ export function StatsSection() {
                 <div className="text-[10px] text-[#A1A1AA] uppercase">
                   Global Rank
                 </div>
-                <div className="mt-1 font-display text-xl font-bold text-[#756A9F] tabular-nums">
+                <div className="mt-1 font-display text-xl font-bold text-accent tabular-nums">
                   {lc?.ranking ? `#${lc.ranking.toLocaleString()}` : "—"}
                 </div>
               </div>
@@ -466,7 +466,7 @@ export function StatsSection() {
               href={PROFILE.leetcode}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#756A9F] transition-colors hover:text-white"
+              className="text-accent transition-colors hover:text-white"
             >
               Open LeetCode ↗
             </a>

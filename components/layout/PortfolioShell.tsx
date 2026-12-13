@@ -1,17 +1,30 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { CommandPalette } from "./CommandPalette";
+import dynamic from "next/dynamic";
 import { Navbar } from "./Navbar";
-import { SystemHero } from "./SystemHero";
-import { ProjectsSection } from "./ProjectsSection";
-import { SkillsSection } from "./SkillsSection";
-import { StatsSection } from "./StatsSection";
-import { ExperienceSection } from "./ExperienceSection";
-import { ContactSection } from "./ContactSection";
 import { Footer } from "./Footer";
-import { SectionTransition } from "./SectionTransition";
+import { SystemHero } from "../sections/SystemHero";
+import { ProjectsSection } from "../sections/ProjectsSection";
+import { SkillsSection } from "../sections/SkillsSection";
+import { StatsSection } from "../sections/StatsSection";
+import { ExperienceSection } from "../sections/ExperienceSection";
+import { ContactSection } from "../sections/ContactSection";
 import { smoothScrollTo } from "@/lib/smooth-scroll";
+import {
+  applyThemePreset,
+  isThemePresetId,
+  THEME_STORAGE_KEY,
+} from "@/lib/theme-presets";
+
+const CommandPalette = dynamic(
+  () => import("../overlays/CommandPalette").then((m) => m.CommandPalette),
+  { ssr: false }
+);
+const TerminalModal = dynamic(
+  () => import("../overlays/TerminalModal").then((m) => m.TerminalModal),
+  { ssr: false }
+);
 
 const SECTION_IDS = ["hero", "projects", "skills", "stats", "experience", "contact"] as const;
 
@@ -19,7 +32,14 @@ export function PortfolioShell() {
   const [highlightedSkill, setHighlightedSkill] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<string>("hero");
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [terminalOpen, setTerminalOpen] = useState(false);
   const scrollLockUntilRef = useRef(0);
+
+  const openPalette = useCallback(() => setPaletteOpen(true), []);
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
+  const openTerminal = useCallback(() => setTerminalOpen(true), []);
+  const closeTerminal = useCallback(() => setTerminalOpen(false), []);
+  const clearHighlight = useCallback(() => setHighlightedSkill(null), []);
 
   const navigateToSection = useCallback((id: string) => {
     const normalized = SECTION_IDS.includes(id as (typeof SECTION_IDS)[number])
@@ -41,7 +61,22 @@ export function PortfolioShell() {
   );
 
   useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+      if (isThemePresetId(saved)) {
+        applyThemePreset(saved);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  useEffect(() => {
     let rafId = 0;
+    const sectionEls = SECTION_IDS.flatMap((id) => {
+      const el = document.getElementById(id);
+      return el ? [[id, el] as const] : [];
+    });
 
     const syncActiveSection = () => {
       rafId = 0;
@@ -49,27 +84,25 @@ export function PortfolioShell() {
 
       const doc = document.documentElement;
       if (window.scrollY < 48) {
-        setActiveSection("hero");
+        setActiveSection((prev) => (prev === "hero" ? prev : "hero"));
         return;
       }
 
       if (window.innerHeight + window.scrollY >= doc.scrollHeight - 24) {
-        setActiveSection("contact");
+        setActiveSection((prev) => (prev === "contact" ? prev : "contact"));
         return;
       }
 
       const thresholdY = Math.max(150, window.innerHeight * 0.36);
-      let current: string = "hero";
+      let current = "hero";
 
-      for (const id of SECTION_IDS) {
-        const el = document.getElementById(id);
-        if (!el) continue;
+      for (const [id, el] of sectionEls) {
         if (el.getBoundingClientRect().top <= thresholdY) {
           current = id;
         }
       }
 
-      setActiveSection(current);
+      setActiveSection((prev) => (prev === current ? prev : current));
     };
 
     const scheduleSync = () => {
@@ -117,9 +150,15 @@ export function PortfolioShell() {
         return;
       }
 
-      if (paletteOpen || isTypingTarget(e.target)) return;
+      if (paletteOpen || terminalOpen || isTypingTarget(e.target)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (document.querySelector('[role="dialog"]')) return;
+
+      if (e.key === "`") {
+        e.preventDefault();
+        setTerminalOpen(true);
+        return;
+      }
 
       if (e.key === "/") {
         e.preventDefault();
@@ -164,20 +203,21 @@ export function PortfolioShell() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeSection, navigateToSection, paletteOpen]);
+  }, [activeSection, navigateToSection, paletteOpen, terminalOpen]);
 
   return (
     <div className="relative flex min-h-dvh flex-1 flex-col bg-[#0A0A0C] text-white">
       {/* Continuous subtle scattered dot canvas spanning all sections */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0"
+        className="pointer-events-none fixed inset-0 z-0 transform-gpu"
         style={{
+          contain: "strict",
           backgroundImage: [
             "radial-gradient(rgba(232, 244, 248, 0.05) 1px, transparent 1px)",
-            "radial-gradient(rgba(255, 90, 54, 0.055) 1px, transparent 1px)",
+            "radial-gradient(rgba(var(--primary-rgb, 255, 90, 54), 0.055) 1px, transparent 1px)",
             "radial-gradient(rgba(232, 244, 248, 0.035) 1px, transparent 1px)",
-            "radial-gradient(rgba(117, 106, 159, 0.045) 1px, transparent 1px)",
+            "radial-gradient(rgba(var(--accent-rgb, 117, 106, 159), 0.045) 1px, transparent 1px)",
           ].join(", "),
           backgroundSize: "19px 19px, 37px 37px, 59px 59px, 83px 83px",
           backgroundPosition: "0 0, 11px 17px, 29px 7px, 41px 31px",
@@ -187,43 +227,44 @@ export function PortfolioShell() {
       <Navbar
         activeId={activeSection}
         onSelectSection={navigateToSection}
-        onOpenPalette={() => setPaletteOpen(true)}
+        onOpenPalette={openPalette}
       />
 
       <main className="relative z-10 flex flex-1 flex-col">
-        <SystemHero onSelectSkill={handleSelectSkill} />
-        <SectionTransition>
-          <ProjectsSection onSelectSkill={handleSelectSkill} />
-        </SectionTransition>
-        <SectionTransition>
-          <SkillsSection
-            highlightedSkill={highlightedSkill}
-            onClearHighlight={() => setHighlightedSkill(null)}
-          />
-        </SectionTransition>
-        <SectionTransition>
-          <StatsSection />
-        </SectionTransition>
-        <SectionTransition>
-          <ExperienceSection />
-        </SectionTransition>
-        <SectionTransition>
-          <ContactSection />
-        </SectionTransition>
+        <SystemHero
+          onSelectSkill={handleSelectSkill}
+          onOpenTerminal={openTerminal}
+        />
+        <ProjectsSection onSelectSkill={handleSelectSkill} />
+        <SkillsSection
+          highlightedSkill={highlightedSkill}
+          onClearHighlight={clearHighlight}
+        />
+        <StatsSection />
+        <ExperienceSection />
+        <ContactSection />
       </main>
 
       <div className="relative z-10">
         <Footer
           activeSection={activeSection}
           onSelectSection={navigateToSection}
-          onOpenPalette={() => setPaletteOpen(true)}
+          onOpenPalette={openPalette}
         />
       </div>
 
       <CommandPalette
         open={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
+        onClose={closePalette}
         activeSection={activeSection}
+        onNavigateSection={navigateToSection}
+        onSelectSkill={handleSelectSkill}
+        onOpenTerminal={openTerminal}
+      />
+
+      <TerminalModal
+        open={terminalOpen}
+        onClose={closeTerminal}
         onNavigateSection={navigateToSection}
         onSelectSkill={handleSelectSkill}
       />

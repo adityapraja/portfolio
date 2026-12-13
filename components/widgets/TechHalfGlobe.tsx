@@ -2,7 +2,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { SKILLS } from "@/lib/portfolio-data";
-import { TechIcon } from "./TechIcons";
+import { getActiveThemePreset, THEME_EVENT_NAME } from "@/lib/theme-presets";
+import { TechIcon } from "../ui/TechIcons";
 
 interface GlobePoint {
   name: string;
@@ -170,6 +171,7 @@ export function TechHalfGlobe({
 
     let yaw = 0.4;
     let speedScale = 1;
+    let themeColors = getActiveThemePreset();
     const pointer = { active: false, nx: 0, ny: 0, sx: 0, sy: 0 };
     let last = performance.now();
     let rafId = 0;
@@ -180,7 +182,7 @@ export function TechHalfGlobe({
       if (rect.width <= 0 || rect.height <= 0) return;
       width = rect.width;
       height = rect.height;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
 
@@ -209,7 +211,7 @@ export function TechHalfGlobe({
       ctx.clearRect(0, 0, width, height);
 
       // Soft outer silhouette arc fading down past equator
-      const arcSteps = 48;
+      const arcSteps = 32;
       for (let s = 0; s < arcSteps; s++) {
         const a1 = Math.PI * 1.15 - (Math.PI * 1.3 * s) / arcSteps;
         const a2 = Math.PI * 1.15 - (Math.PI * 1.3 * (s + 1)) / arcSteps;
@@ -229,7 +231,7 @@ export function TechHalfGlobe({
 
       // Meridians (12 vertical ribs extending smoothly past equator into soft fade)
       const meridians = 12;
-      const latSteps = 22;
+      const latSteps = 16;
       const minLat = -0.45;
       const maxLat = Math.PI / 2;
       for (let m = 0; m < meridians; m++) {
@@ -272,7 +274,7 @@ export function TechHalfGlobe({
 
       // Latitude rings fading softly toward lower globe
       const lats = [-0.26, 0.02, 0.32, 0.62, 0.86];
-      const lonSteps = 44;
+      const lonSteps = 32;
       for (let li = 0; li < lats.length; li++) {
         const y0 = lats[li];
         const rRing = Math.sqrt(Math.max(0, 1 - y0 * y0));
@@ -304,8 +306,8 @@ export function TechHalfGlobe({
           if (li === 1) {
             ctx.strokeStyle =
               depth >= 0
-                ? `rgba(255, 90, 54, ${(0.3 * fade).toFixed(3)})`
-                : `rgba(117, 106, 159, ${(0.14 * fade).toFixed(3)})`;
+                ? `rgba(${themeColors.primaryRgb}, ${(0.3 * fade).toFixed(3)})`
+                : `rgba(${themeColors.accentRgb}, ${(0.14 * fade).toFixed(3)})`;
           } else {
             const baseAlpha = depth >= 0 ? 0.12 : 0.04;
             ctx.strokeStyle = `rgba(255, 255, 255, ${(baseAlpha * fade).toFixed(3)})`;
@@ -344,10 +346,10 @@ export function TechHalfGlobe({
             fade *
             depthAlpha;
           ctx.strokeStyle = isHighlighted
-            ? `rgba(255, 90, 54, ${alpha.toFixed(3)})`
+            ? `rgba(${themeColors.primaryRgb}, ${alpha.toFixed(3)})`
             : arc.accent
-              ? `rgba(255, 90, 54, ${alpha.toFixed(3)})`
-              : `rgba(117, 106, 159, ${alpha.toFixed(3)})`;
+              ? `rgba(${themeColors.primaryRgb}, ${alpha.toFixed(3)})`
+              : `rgba(${themeColors.accentRgb}, ${alpha.toFixed(3)})`;
           ctx.lineWidth = isHighlighted ? 1.4 : 1;
           ctx.beginPath();
           ctx.moveTo(p1.sx, p1.sy);
@@ -379,8 +381,8 @@ export function TechHalfGlobe({
             localProgress > 0.78
               ? `rgba(255, 255, 255, ${pulseAlpha.toFixed(3)})`
               : arc.accent || isHighlighted
-                ? `rgba(255, 90, 54, ${pulseAlpha.toFixed(3)})`
-                : `rgba(167, 139, 250, ${pulseAlpha.toFixed(3)})`;
+                ? `rgba(${themeColors.primaryRgb}, ${pulseAlpha.toFixed(3)})`
+                : `rgba(${themeColors.accentRgb}, ${pulseAlpha.toFixed(3)})`;
           ctx.lineWidth = localProgress > 0.7 ? 2 : 1.5;
           ctx.beginPath();
           ctx.moveTo(p1.sx, p1.sy);
@@ -409,6 +411,8 @@ export function TechHalfGlobe({
       ctx.restore();
     };
 
+    const lastZ = new Array<number>(points.length).fill(-1);
+
     const updateIcons = (currentYaw: number, currentPitch: number) => {
       for (let i = 0; i < points.length; i++) {
         const el = itemRefs.current[i];
@@ -428,13 +432,24 @@ export function TechHalfGlobe({
 
         el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
         el.style.opacity = opacity.toFixed(3);
-        el.style.zIndex = String(zIndex);
+        if (lastZ[i] !== zIndex) {
+          lastZ[i] = zIndex;
+          el.style.zIndex = String(zIndex);
+        }
       }
+    };
+
+    let visible = true;
+
+    const startLoop = () => {
+      if (!alive || rafId || !visible || document.hidden) return;
+      last = performance.now();
+      rafId = requestAnimationFrame(frame);
     };
 
     const frame = (now: number) => {
       rafId = 0;
-      if (!alive) return;
+      if (!alive || !visible || document.hidden) return;
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
 
@@ -458,8 +473,34 @@ export function TechHalfGlobe({
     };
 
     measure();
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(() => {
+      measure();
+      if (!rafId) {
+        const activeYaw = yaw + pointer.sx * 0.35;
+        const activePitch = 0.18 + pointer.sy * 0.12;
+        drawWireframe(activeYaw, activePitch, performance.now() / 1000);
+        updateIcons(activeYaw, activePitch);
+      }
+    });
     observer.observe(container);
+
+    const visibilityObserver = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry?.isIntersecting ?? true;
+        if (visible) startLoop();
+      },
+      { threshold: 0.01 }
+    );
+    visibilityObserver.observe(container);
+
+    const onVisibilityChange = () => {
+      if (!document.hidden) startLoop();
+    };
+    const onThemeChange = () => {
+      themeColors = getActiveThemePreset();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener(THEME_EVENT_NAME, onThemeChange);
 
     const onPointerMove = (e: PointerEvent) => {
       const rect = container.getBoundingClientRect();
@@ -483,12 +524,15 @@ export function TechHalfGlobe({
     };
     motionQuery.addEventListener("change", onMotionChange);
 
-    rafId = requestAnimationFrame(frame);
+    startLoop();
 
     return () => {
       alive = false;
       cancelAnimationFrame(rafId);
       observer.disconnect();
+      visibilityObserver.disconnect();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener(THEME_EVENT_NAME, onThemeChange);
       container.removeEventListener("pointermove", onPointerMove);
       container.removeEventListener("pointerleave", onPointerLeave);
       motionQuery.removeEventListener("change", onMotionChange);
@@ -535,17 +579,17 @@ export function TechHalfGlobe({
                 setHoveredName(null);
               }}
               onClick={() => onSelectSkill?.(pt.name)}
-              style={{ left: 0, top: 0 }}
+              style={{ left: 0, top: 0, willChange: "transform, opacity" }}
               className={`group absolute flex h-10 w-10 cursor-pointer items-center justify-center border transition-colors ${
                 isHovered
-                  ? "border-[#FF5A36] bg-[#0A0A0C] text-[#FF5A36] shadow-[0_0_16px_rgba(255,90,54,0.35)]"
-                  : "border-[#27272A] bg-[#0A0A0C]/90 text-white hover:border-[#FF5A36]"
+                  ? "border-primary bg-[#0A0A0C] text-primary shadow-[0_0_16px_rgba(var(--primary-rgb,255,90,54),0.35)]"
+                  : "border-[#27272A] bg-[#0A0A0C]/90 text-white hover:border-primary"
               }`}
             >
               <TechIcon name={pt.name} className="h-[18px] w-[18px]" />
 
               {isHovered && (
-                <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap border border-[#FF5A36] bg-[#0A0A0C] px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-white uppercase">
+                <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap border border-primary bg-[#0A0A0C] px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-white uppercase">
                   {pt.name}
                 </span>
               )}

@@ -27,11 +27,11 @@ export function SectionHeader({
         className="inline-flex flex-wrap items-baseline justify-center gap-x-2.5 font-display text-2xl font-bold tracking-tight text-white sm:text-4xl"
       >
         <span className="text-[#A1A1AA]">adityapraja</span>
-        <span className="text-[#FF5A36]">$</span>
+        <span className="text-primary">$</span>
         <span className="text-white">{sectionName}</span>
         <span
           aria-hidden="true"
-          className="animate-cursor-blink ml-0.5 inline-block h-[0.78em] w-[0.48em] translate-y-[0.06em] bg-[#FF5A36]"
+          className="animate-cursor-blink ml-0.5 inline-block h-[0.78em] w-[0.48em] translate-y-[0.06em] bg-primary"
         />
       </h2>
     </motion.div>

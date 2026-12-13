@@ -3,7 +3,8 @@
 import React, { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { PROFILE } from "@/lib/portfolio-data";
-import { SectionHeader } from "./SectionHeader";
+import { copyToClipboard } from "@/lib/clipboard";
+import { SectionHeader } from "../ui/SectionHeader";
 
 const TOPICS = ["Internship / Role", "Collaboration", "General"] as const;
 
@@ -12,16 +13,18 @@ export function ContactSection() {
   const [email, setEmail] = useState("");
   const [topic, setTopic] = useState<(typeof TOPICS)[number]>("Internship / Role");
   const [message, setMessage] = useState("");
-  const [status, setStatus] = useState<"idle" | "error" | "sent">("idle");
+  const [website, setWebsite] = useState("");
+  const [status, setStatus] = useState<
+    "idle" | "sending" | "error" | "sent" | "mailto"
+  >("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [copiedEmail, setCopiedEmail] = useState(false);
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(PROFILE.email);
+    if (await copyToClipboard(PROFILE.email)) {
       setCopiedEmail(true);
       setTimeout(() => setCopiedEmail(false), 1800);
-    } catch {
+    } else {
       window.location.href = `mailto:${PROFILE.email}`;
     }
   };
@@ -44,22 +47,55 @@ export function ContactSection() {
       return;
     }
 
-    const subject = `[Portfolio · ${topic}] Message from ${trimmedName}`;
-    const body = `Name: ${trimmedName}\nEmail: ${trimmedEmail}\nTopic: ${topic}\n\n${trimmedMsg}`;
+    setStatus("sending");
+    setErrorMsg("");
 
     try {
-      await navigator.clipboard.writeText(body);
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmedName,
+          email: trimmedEmail,
+          topic,
+          message: trimmedMsg,
+          website,
+        }),
+      });
+
+      const data = (await res.json()) as {
+        ok?: boolean;
+        delivered?: boolean;
+        error?: string;
+      };
+
+      if (!res.ok || !data.ok) {
+        setStatus("error");
+        setErrorMsg(data.error ?? "Unable to send message. Please try again.");
+        return;
+      }
+
+      if (data.delivered) {
+        setStatus("sent");
+        setName("");
+        setEmail("");
+        setMessage("");
+        return;
+      }
     } catch {
-      // Clipboard optional; mailto still launches
+      // Network/offline error falls back cleanly to mailto
     }
+
+    const subject = `[Portfolio · ${topic}] Message from ${trimmedName}`;
+    const body = `Name: ${trimmedName}\nEmail: ${trimmedEmail}\nTopic: ${topic}\n\n${trimmedMsg}`;
+    await copyToClipboard(body);
 
     const mailtoUrl = `mailto:${PROFILE.email}?subject=${encodeURIComponent(
       subject
     )}&body=${encodeURIComponent(body)}`;
     window.location.href = mailtoUrl;
 
-    setStatus("sent");
-    setErrorMsg("");
+    setStatus("mailto");
   };
 
   return (
@@ -90,14 +126,14 @@ export function ContactSection() {
               <div className="flex items-center justify-between gap-2 border border-[#27272A] bg-[#0A0A0C] px-4 py-3">
                 <a
                   href={`mailto:${PROFILE.email}`}
-                  className="truncate text-white hover:text-[#FF5A36] transition-colors"
+                  className="truncate text-white hover:text-primary transition-colors"
                 >
                   {PROFILE.email}
                 </a>
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className="shrink-0 cursor-pointer border border-[#27272A] px-2.5 py-1 text-[11px] text-[#A1A1AA] transition-colors hover:border-[#FF5A36] hover:text-white"
+                  className="shrink-0 cursor-pointer border border-[#27272A] px-2.5 py-1 text-[11px] text-[#A1A1AA] transition-colors hover:border-primary hover:text-white"
                 >
                   {copiedEmail ? "Copied ✓" : "Copy"}
                 </button>
@@ -107,7 +143,7 @@ export function ContactSection() {
                 href={PROFILE.github}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-between border border-[#27272A] bg-[#0A0A0C] px-4 py-3 text-[#A1A1AA] transition-colors hover:border-[#FF5A36]/60 hover:text-white"
+                className="flex items-center justify-between border border-[#27272A] bg-[#0A0A0C] px-4 py-3 text-[#A1A1AA] transition-colors hover:border-primary/60 hover:text-white"
               >
                 <span>github.com/adityapraja</span>
                 <span aria-hidden="true">↗</span>
@@ -117,7 +153,7 @@ export function ContactSection() {
                 href={PROFILE.linkedin}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-between border border-[#27272A] bg-[#0A0A0C] px-4 py-3 text-[#A1A1AA] transition-colors hover:border-[#756A9F] hover:text-white"
+                className="flex items-center justify-between border border-[#27272A] bg-[#0A0A0C] px-4 py-3 text-[#A1A1AA] transition-colors hover:border-accent hover:text-white"
               >
                 <span>linkedin.com/in/adityaprajapati13</span>
                 <span aria-hidden="true">↗</span>
@@ -126,7 +162,7 @@ export function ContactSection() {
           </div>
 
           <div className="font-mono text-[11px] font-semibold text-[#A1A1AA]">
-            <span className="text-[#FF5A36]">●</span> Typically replies within
+            <span className="text-primary">●</span> Typically replies within
             24 hours
           </div>
         </motion.div>
@@ -156,7 +192,7 @@ export function ContactSection() {
                     onClick={() => setTopic(item)}
                     className={`relative cursor-pointer border px-3.5 py-1.5 font-mono text-xs font-semibold transition-colors ${
                       selected
-                        ? "border-[#FF5A36] text-white"
+                        ? "border-primary text-white"
                         : "border-[#27272A] text-[#A1A1AA] hover:text-white"
                     }`}
                   >
@@ -164,7 +200,7 @@ export function ContactSection() {
                       <motion.span
                         layoutId="contact-topic-pill"
                         transition={{ type: "spring", stiffness: 360, damping: 30 }}
-                        className="absolute inset-0 -z-10 bg-[#FF5A36]/20"
+                        className="absolute inset-0 -z-10 bg-primary/20"
                       />
                     )}
                     {item}
@@ -188,7 +224,7 @@ export function ContactSection() {
                 }}
                 placeholder="Your name"
                 required
-                className="w-full border border-[#27272A] bg-white/[0.02] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-[#FF5A36] focus:outline-none"
+                className="w-full border border-[#27272A] bg-white/[0.02] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-primary focus:outline-none"
               />
             </label>
 
@@ -205,7 +241,7 @@ export function ContactSection() {
                 }}
                 placeholder="you@company.com"
                 required
-                className="w-full border border-[#27272A] bg-white/[0.02] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-[#FF5A36] focus:outline-none"
+                className="w-full border border-[#27272A] bg-white/[0.02] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-primary focus:outline-none"
               />
             </label>
           </div>
@@ -223,9 +259,20 @@ export function ContactSection() {
               }}
               placeholder="Tell me about the role, project, or collaboration..."
               required
-              className="w-full resize-none border border-[#27272A] bg-white/[0.02] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-[#FF5A36] focus:outline-none"
+              className="w-full resize-none border border-[#27272A] bg-white/[0.02] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-primary focus:outline-none"
             />
           </label>
+
+          <input
+            type="text"
+            name="website"
+            value={website}
+            onChange={(e) => setWebsite(e.target.value)}
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            className="hidden"
+          />
 
           <AnimatePresence mode="wait">
             {status === "error" && (
@@ -246,7 +293,19 @@ export function ContactSection() {
                 initial={{ opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
-                className="font-mono text-xs font-semibold text-[#FF5A36]"
+                className="font-mono text-xs font-semibold text-primary"
+              >
+                ✓ Message delivered directly to {PROFILE.email}.
+              </motion.p>
+            )}
+
+            {status === "mailto" && (
+              <motion.p
+                key="mailto"
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                className="font-mono text-xs font-semibold text-primary"
               >
                 ✓ Opened your email client and copied the draft message. If it
                 didn&apos;t open, email {PROFILE.email} directly.
@@ -257,14 +316,15 @@ export function ContactSection() {
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <button
               type="submit"
-              className="inline-flex h-11 cursor-pointer items-center gap-2 bg-[#FF5A36] px-6 font-mono text-xs font-semibold tracking-wider text-[#0A0A0C] uppercase transition-all hover:-translate-y-0.5 hover:bg-[#FF7352]"
+              disabled={status === "sending"}
+              className="inline-flex h-11 cursor-pointer items-center gap-2 bg-primary px-6 font-mono text-xs font-semibold tracking-wider text-[#0A0A0C] uppercase transition-all hover:-translate-y-0.5 hover:bg-primary-hover disabled:cursor-wait disabled:opacity-65"
             >
-              <span>Send Message</span>
+              <span>{status === "sending" ? "Sending..." : "Send Message"}</span>
               <span aria-hidden="true">→</span>
             </button>
 
             <span className="font-mono text-[11px] text-[#A1A1AA]">
-              Drafts directly to {PROFILE.email}
+              Delivers directly to {PROFILE.email}
             </span>
           </div>
         </motion.form>

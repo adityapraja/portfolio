@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useMemo } from "react";
-import LogoLoop from "./LogoLoop";
-import { SectionHeader } from "./SectionHeader";
-import { SkillGraph } from "./SkillGraph";
-import { TechIcon } from "./TechIcons";
+import React, { useEffect, useMemo, useState } from "react";
+import LogoLoop from "../ui/LogoLoop";
+import { SectionHeader } from "../ui/SectionHeader";
+import { TechIcon } from "../ui/TechIcons";
+import { SkillGraph } from "../widgets/SkillGraph";
 import { SKILLS } from "@/lib/portfolio-data";
+import { getActiveThemePreset, THEME_EVENT_NAME } from "@/lib/theme-presets";
 
 export function SkillsSection({
   highlightedSkill,
@@ -14,14 +15,26 @@ export function SkillsSection({
   highlightedSkill: string | null;
   onClearHighlight: () => void;
 }) {
+  const [colors, setColors] = useState({ primary: "#FF5A36", accent: "#756A9F" });
+
+  useEffect(() => {
+    const sync = () => {
+      const preset = getActiveThemePreset();
+      setColors({ primary: preset.primary, accent: preset.accent });
+    };
+    sync();
+    window.addEventListener(THEME_EVENT_NAME, sync);
+    return () => window.removeEventListener(THEME_EVENT_NAME, sync);
+  }, []);
+
   const techLogos = useMemo(
     () =>
       SKILLS.map((skill, idx) => ({
         node: <TechIcon name={skill.name} className="h-7 w-7" />,
         title: skill.name,
-        hoverColor: idx % 2 === 0 ? "#FF5A36" : "#756A9F",
+        hoverColor: idx % 2 === 0 ? colors.primary : colors.accent,
       })),
-    []
+    [colors]
   );
 
   return (

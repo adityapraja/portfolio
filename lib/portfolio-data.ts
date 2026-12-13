@@ -1,3 +1,18 @@
+export interface ArchitectureNode {
+  id: string;
+  label: string;
+  sub: string;
+  tech: string;
+  col: 0 | 1 | 2;
+  accent?: boolean;
+}
+
+export interface ArchitectureEdge {
+  from: string;
+  to: string;
+  label: string;
+}
+
 export interface ProjectItem {
   id: string;
   code: string;
@@ -12,6 +27,10 @@ export interface ProjectItem {
   repoUrl: string;
   liveUrl?: string;
   verification: string;
+  architecture: {
+    nodes: ArchitectureNode[];
+    edges: ArchitectureEdge[];
+  };
 }
 
 export interface SkillProof {
@@ -75,6 +94,44 @@ export const PROJECTS: ProjectItem[] = [
     repoUrl: "https://github.com/adityapraja/StudyForge",
     liveUrl: "https://studyforge.adityapraja.in/",
     verification: "124 tests passing across 19 Vitest suites · Live production deployment",
+    architecture: {
+      nodes: [
+        {
+          id: "client",
+          label: "React 19 UI",
+          sub: "Vite · Focus Timer",
+          tech: "React",
+          col: 0,
+        },
+        {
+          id: "api",
+          label: "Express API",
+          sub: "Server Clock · 409 Guard",
+          tech: "Express",
+          col: 1,
+          accent: true,
+        },
+        {
+          id: "db",
+          label: "PostgreSQL",
+          sub: "ACID Migrations · Verified",
+          tech: "PostgreSQL",
+          col: 2,
+        },
+        {
+          id: "ci",
+          label: "Docker & CI",
+          sub: "Compose · 124 Vitest",
+          tech: "Docker",
+          col: 2,
+        },
+      ],
+      edges: [
+        { from: "client", to: "api", label: "HTTPS + TZ Session Sync" },
+        { from: "api", to: "db", label: "ACID Tx + Overlap Check" },
+        { from: "api", to: "ci", label: "Supertest + GH Actions" },
+      ],
+    },
   },
   {
     id: "capacity-connect",
@@ -107,6 +164,52 @@ export const PROJECTS: ProjectItem[] = [
     repoUrl: "https://github.com/adityapraja/capacity-connect",
     liveUrl: "https://capacity-connect-khaki-theta.vercel.app",
     verification: "Playwright E2E, Vitest/Jest suites & CI Gate workflow",
+    architecture: {
+      nodes: [
+        {
+          id: "web",
+          label: "Next.js Portal",
+          sub: "App Router · Vercel",
+          tech: "Next.js",
+          col: 0,
+        },
+        {
+          id: "backend",
+          label: "Express 5 API",
+          sub: "RBAC · Zod · Swagger",
+          tech: "Express",
+          col: 1,
+          accent: true,
+        },
+        {
+          id: "mongo",
+          label: "MongoDB rs0",
+          sub: "Replica Set · Mongoose",
+          tech: "MongoDB",
+          col: 2,
+        },
+        {
+          id: "worker",
+          label: "Redis + BullMQ",
+          sub: "Async Mail / PDF Jobs",
+          tech: "Redis",
+          col: 2,
+        },
+        {
+          id: "ci",
+          label: "Docker + E2E",
+          sub: "Playwright · CI Gate",
+          tech: "Docker",
+          col: 2,
+        },
+      ],
+      edges: [
+        { from: "web", to: "backend", label: "REST API Calls" },
+        { from: "backend", to: "mongo", label: "Replica Set Queries" },
+        { from: "backend", to: "worker", label: "Background Job Queue" },
+        { from: "backend", to: "ci", label: "Playwright + Vitest Gate" },
+      ],
+    },
   },
 ];
 
@@ -229,8 +332,8 @@ export const EXPERIENCE_ROLES: ExperienceRole[] = [
     role: "Technical Team Member",
     scope: "Design & Live Streaming",
     summary:
-      "Oversaw event design assets and managed the live streaming setup and broadcast workflow across the national-level hackathon.",
-    tags: ["Live Streaming", "Broadcast Ops", "Technical Design"],
+      "Managed live streaming workflows and designed event branding, posters, and committee collateral for a national-level hackathon using Adobe Photoshop and Canva.",
+    tags: ["Live Streaming", "Adobe Photoshop", "Canva", "Broadcast Ops"],
   },
   {
     id: "csi-vcet-tech",

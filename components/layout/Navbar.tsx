@@ -24,7 +24,7 @@ export function Navbar({
   return (
     <nav
       aria-label="Section navigation"
-      className="fixed top-4 left-1/2 z-50 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto border border-[#27272A] bg-[#0A0A0C]/85 p-1 backdrop-blur-md"
+      className="fixed top-4 left-1/2 z-50 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 transform-gpu items-center gap-0.5 overflow-x-auto border border-[#27272A] bg-[#0A0A0C]/85 p-1 backdrop-blur-md"
     >
       {NAV_ITEMS.map((item) => {
         const isActive = activeId === item.id;
@@ -48,7 +48,7 @@ export function Navbar({
               <motion.span
                 layoutId="nav-active-pill"
                 transition={{ type: "spring", stiffness: 360, damping: 32 }}
-                className="pointer-events-none absolute inset-0 z-0 border border-[#FF5A36]/50 bg-[#FF5A36]/20"
+                className="pointer-events-none absolute inset-0 z-0 border border-primary/50 bg-primary/20"
               />
             )}
             <span className="relative z-10">{item.label}</span>
@@ -64,9 +64,9 @@ export function Navbar({
             onClick={onOpenPalette}
             aria-label="Open command palette"
             title="Open Command Palette (Ctrl+K)"
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 border border-[#27272A] bg-white/[0.02] px-2.5 py-1.5 font-mono text-[10px] font-semibold text-[#A1A1AA] transition-colors hover:border-[#FF5A36] hover:text-white"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 border border-[#27272A] bg-white/[0.02] px-2.5 py-1.5 font-mono text-[10px] font-semibold text-[#A1A1AA] transition-colors hover:border-primary hover:text-white"
           >
-            <span className="text-[#FF5A36]">&gt;_</span>
+            <span className="text-primary">&gt;_</span>
             <span className="hidden sm:inline">Ctrl+K</span>
           </button>
         </>

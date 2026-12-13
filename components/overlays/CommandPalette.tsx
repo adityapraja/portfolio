@@ -3,13 +3,15 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { PROFILE, PROJECTS, SKILLS } from "@/lib/portfolio-data";
+import { copyToClipboard } from "@/lib/clipboard";
 import { smoothScrollTo } from "@/lib/smooth-scroll";
+import { applyThemePreset, THEME_PRESETS } from "@/lib/theme-presets";
 
 interface CommandItem {
   id: string;
   cmd: string;
   hint: string;
-  category: "NAV" | "SYSTEM" | "REPO" | "SKILL" | "LINK";
+  category: "NAV" | "THEME" | "SYSTEM" | "REPO" | "SKILL" | "LINK";
   keywords: string;
   run: () => void;
 }
@@ -20,12 +22,14 @@ export function CommandPalette({
   activeSection,
   onNavigateSection,
   onSelectSkill,
+  onOpenTerminal,
 }: {
   open: boolean;
   onClose: () => void;
   activeSection: string;
   onNavigateSection?: (id: string) => void;
   onSelectSkill?: (skill: string) => void;
+  onOpenTerminal?: () => void;
 }) {
   return (
     <AnimatePresence>
@@ -35,6 +39,7 @@ export function CommandPalette({
           activeSection={activeSection}
           onNavigateSection={onNavigateSection}
           onSelectSkill={onSelectSkill}
+          onOpenTerminal={onOpenTerminal}
         />
       )}
     </AnimatePresence>
@@ -46,11 +51,13 @@ function CommandPaletteDialog({
   activeSection,
   onNavigateSection,
   onSelectSkill,
+  onOpenTerminal,
 }: {
   onClose: () => void;
   activeSection: string;
   onNavigateSection?: (id: string) => void;
   onSelectSkill?: (skill: string) => void;
+  onOpenTerminal?: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [selectedIdx, setSelectedIdx] = useState(0);
@@ -77,10 +84,9 @@ function CommandPaletteDialog({
     };
 
     const copyText = async (text: string, label: string) => {
-      try {
-        await navigator.clipboard.writeText(text);
+      if (await copyToClipboard(text)) {
         setOutput([`$ copied -> ${text}`, `[status] ${label} copied to clipboard (exit 0)`]);
-      } catch {
+      } else {
         setOutput([`$ ${text}`, `[warn] clipboard blocked — select & copy manually`]);
       }
     };
@@ -155,6 +161,17 @@ function CommandPaletteDialog({
           ]),
       },
       {
+        id: "open-tui",
+        cmd: "open terminal",
+        hint: "Launch interactive portfolio TUI shell",
+        category: "SYSTEM",
+        keywords: "terminal tui shell bash zsh interactive about",
+        run: () => {
+          onClose();
+          window.setTimeout(() => onOpenTerminal?.(), 60);
+        },
+      },
+      {
         id: "fastfetch",
         cmd: "fastfetch",
         hint: "Jump to fastfetch readout in Experience",
@@ -215,6 +232,20 @@ function CommandPaletteDialog({
         keywords: "leetcode dsa python problems",
         run: () => openExternal(PROFILE.leetcode),
       },
+      ...Object.values(THEME_PRESETS).map((preset) => ({
+        id: `theme-${preset.id}`,
+        cmd: `theme ${preset.label}`,
+        hint: preset.description,
+        category: "THEME" as const,
+        keywords: `theme color scheme palette ${preset.label} ${preset.description}`,
+        run: () => {
+          applyThemePreset(preset.id);
+          setOutput([
+            `$ export THEME=${preset.id}`,
+            `[theme] applied ${preset.label}: primary=${preset.primary}, accent=${preset.accent}`,
+          ]);
+        },
+      })),
       {
         id: "clear",
         cmd: "clear",
@@ -238,7 +269,7 @@ function CommandPaletteDialog({
     }));
 
     return [...base, ...skillItems];
-  }, [onClose, onNavigateSection, onSelectSkill]);
+  }, [onClose, onNavigateSection, onOpenTerminal, onSelectSkill]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -278,7 +309,8 @@ function CommandPaletteDialog({
       const q = query.trim().toLowerCase();
       if (q === "help") {
         setOutput([
-          "commands: cd ~ | cd projects | cd skills | cd experience | cd contact",
+          "commands: cd ~ | cd projects | cd skills | cd stats | cd experience | cd contact",
+          "theme   : theme default | theme gruvbox | theme phosphor | theme cyber",
           "system  : whoami | fastfetch | ls -la projects | git clone <repo> | clear",
           "actions : copy email | open github | open linkedin | trace <skill>",
         ]);
@@ -316,14 +348,14 @@ function CommandPaletteDialog({
         {/* Header Bar */}
         <div className="flex items-center justify-between border-b border-[#27272A] bg-white/[0.015] px-4 py-2 font-mono text-[11px] font-semibold">
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 bg-[#FF5A36]" />
+            <span className="h-2 w-2 bg-primary" />
             <span className="text-white">adityapraja@linux</span>
-            <span className="text-[#756A9F]">#{activeSection}</span>
+            <span className="text-accent">#{activeSection}</span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer border border-[#27272A] px-2 py-0.5 text-[10px] text-[#A1A1AA] transition-colors hover:border-[#FF5A36] hover:text-white"
+            className="cursor-pointer border border-[#27272A] px-2 py-0.5 text-[10px] text-[#A1A1AA] transition-colors hover:border-primary hover:text-white"
           >
             ESC
           </button>
@@ -331,7 +363,7 @@ function CommandPaletteDialog({
 
         {/* Prompt Input */}
         <div className="flex items-center gap-2.5 border-b border-[#27272A] px-4 py-3 font-mono text-sm">
-          <span className="font-bold text-[#FF5A36]">$</span>
+          <span className="font-bold text-primary">$</span>
           <input
             ref={inputRef}
             type="text"
@@ -362,9 +394,9 @@ function CommandPaletteDialog({
         <div className="max-h-72 overflow-y-auto divide-y divide-[#27272A]/50 font-mono text-xs">
           {filtered.length === 0 ? (
             <div className="px-4 py-6 text-center text-[#A1A1AA]">
-              No matching commands. Try <span className="text-[#FF5A36]">help</span>,{" "}
-              <span className="text-[#FF5A36]">whoami</span>, or{" "}
-              <span className="text-[#FF5A36]">cd projects</span>.
+              No matching commands. Try <span className="text-primary">help</span>,{" "}
+              <span className="text-primary">whoami</span>, or{" "}
+              <span className="text-primary">cd projects</span>.
             </div>
           ) : (
             filtered.map((item, idx) => {
@@ -376,11 +408,11 @@ function CommandPaletteDialog({
                   onMouseEnter={() => setSelectedIdx(idx)}
                   onClick={() => item.run()}
                   className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors ${
-                    selected ? "bg-[#FF5A36]/15 text-white" : "text-[#A1A1AA] hover:bg-white/[0.02]"
+                    selected ? "bg-primary/15 text-white" : "text-[#A1A1AA] hover:bg-white/[0.02]"
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className={selected ? "text-[#FF5A36]" : "text-[#27272A]"}>
+                    <span className={selected ? "text-primary" : "text-[#27272A]"}>
                       ▸
                     </span>
                     <span className="shrink-0 font-bold text-white">{item.cmd}</span>
@@ -391,8 +423,8 @@ function CommandPaletteDialog({
                   <span
                     className={`shrink-0 border px-1.5 py-0.5 text-[9px] font-semibold tracking-wider ${
                       selected
-                        ? "border-[#FF5A36]/60 text-[#FF5A36]"
-                        : "border-[#27272A] text-[#756A9F]"
+                        ? "border-primary/60 text-primary"
+                        : "border-[#27272A] text-accent"
                     }`}
                   >
                     {item.category}

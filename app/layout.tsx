@@ -20,7 +20,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${spaceMono.variable} dark h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#0A0A0C] text-white font-sans selection:bg-[#FF5A36]/30 selection:text-white">
+      <body className="min-h-full flex flex-col bg-[#0A0A0C] text-white font-sans selection:bg-primary/30 selection:text-white">
         {children}
       </body>
     </html>

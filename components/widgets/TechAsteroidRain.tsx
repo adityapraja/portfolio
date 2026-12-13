@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef } from "react";
-import { TechIcon } from "./TechIcons";
+import { getActiveThemePreset, THEME_EVENT_NAME } from "@/lib/theme-presets";
+import { TechIcon } from "../ui/TechIcons";
 
 interface AsteroidSeed {
   name: string;
@@ -61,8 +62,15 @@ export function TechAsteroidRain({
     let width = 0;
     let height = 0;
     let dpr = 1;
+    let planetR = 86;
+    let planetCx = 0;
+    let planetCy = 0;
+    let surfaceTopY = 0;
+    let atmoGrad: CanvasGradient | null = null;
     let rafId = 0;
     let alive = true;
+    let visible = true;
+    let themeColors = getActiveThemePreset();
     let last = performance.now();
 
     const state = asteroids.map((a) => ({
@@ -72,23 +80,38 @@ export function TechAsteroidRain({
     }));
     const impacts: ImpactSpark[] = [];
 
+    const rebuildAtmoGrad = () => {
+      atmoGrad = ctx.createRadialGradient(
+        planetCx,
+        planetCy,
+        planetR - 4,
+        planetCx,
+        planetCy,
+        planetR + 18
+      );
+      atmoGrad.addColorStop(0, `rgba(${themeColors.primaryRgb}, 0.28)`);
+      atmoGrad.addColorStop(0.5, `rgba(${themeColors.accentRgb}, 0.12)`);
+      atmoGrad.addColorStop(1, "rgba(10, 10, 12, 0)");
+    };
+
     const measure = () => {
       const rect = container.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
       width = rect.width;
       height = rect.height;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
+
+      planetR = Math.max(width * 0.65, 86);
+      planetCx = width * 0.5;
+      planetCy = height + planetR * 0.72;
+      surfaceTopY = planetCy - planetR;
+      rebuildAtmoGrad();
     };
 
     const drawFrame = (dt: number) => {
       if (!width || !height) return;
-
-      const planetR = Math.max(width * 0.65, 86);
-      const planetCx = width * 0.5;
-      const planetCy = height + planetR * 0.72;
-      const surfaceTopY = planetCy - planetR;
 
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -159,7 +182,7 @@ export function TechAsteroidRain({
           clampedX + tailDx,
           y + tailDy
         );
-        const rgb = seed.isAccent ? "255, 90, 54" : "117, 106, 159";
+        const rgb = seed.isAccent ? themeColors.primaryRgb : themeColors.accentRgb;
         grad.addColorStop(0, `rgba(${rgb}, ${(0.75 * alpha).toFixed(3)})`);
         grad.addColorStop(1, `rgba(${rgb}, 0)`);
 
@@ -178,23 +201,13 @@ export function TechAsteroidRain({
         }
       }
 
-      // Draw atmospheric glow & planet body at the bottom
-      const atmoGrad = ctx.createRadialGradient(
-        planetCx,
-        planetCy,
-        planetR - 4,
-        planetCx,
-        planetCy,
-        planetR + 18
-      );
-      atmoGrad.addColorStop(0, "rgba(255, 90, 54, 0.28)");
-      atmoGrad.addColorStop(0.5, "rgba(117, 106, 159, 0.12)");
-      atmoGrad.addColorStop(1, "rgba(10, 10, 12, 0)");
-
-      ctx.fillStyle = atmoGrad;
-      ctx.beginPath();
-      ctx.arc(planetCx, planetCy, planetR + 18, Math.PI, 0, false);
-      ctx.fill();
+      // Draw cached atmospheric glow & planet body at the bottom
+      if (atmoGrad) {
+        ctx.fillStyle = atmoGrad;
+        ctx.beginPath();
+        ctx.arc(planetCx, planetCy, planetR + 18, Math.PI, 0, false);
+        ctx.fill();
+      }
 
       // Solid dark planet surface
       ctx.fillStyle = "#0D0D11";
@@ -211,8 +224,8 @@ export function TechAsteroidRain({
 
       // Planet bright horizon rim
       ctx.strokeStyle = activeRef.current
-        ? "rgba(255, 90, 54, 0.85)"
-        : "rgba(255, 90, 54, 0.55)";
+        ? `rgba(${themeColors.primaryRgb}, 0.85)`
+        : `rgba(${themeColors.primaryRgb}, 0.55)`;
       ctx.lineWidth = 1.25;
       ctx.beginPath();
       ctx.arc(planetCx, planetCy, planetR, Math.PI, 0, false);
@@ -230,8 +243,8 @@ export function TechAsteroidRain({
         const rRipple = 2 + t * 14;
         const rAlpha = (1 - t) * 0.8;
         ctx.strokeStyle = imp.accent
-          ? `rgba(255, 90, 54, ${rAlpha.toFixed(3)})`
-          : `rgba(117, 106, 159, ${rAlpha.toFixed(3)})`;
+          ? `rgba(${themeColors.primaryRgb}, ${rAlpha.toFixed(3)})`
+          : `rgba(${themeColors.accentRgb}, ${rAlpha.toFixed(3)})`;
         ctx.lineWidth = 1.2;
         ctx.strokeRect(
           imp.x - rRipple / 2,
@@ -244,9 +257,15 @@ export function TechAsteroidRain({
       ctx.restore();
     };
 
+    const startLoop = () => {
+      if (!alive || rafId || !visible || document.hidden) return;
+      last = performance.now();
+      rafId = requestAnimationFrame(tick);
+    };
+
     const tick = (now: number) => {
       rafId = 0;
-      if (!alive) return;
+      if (!alive || !visible || document.hidden) return;
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
       drawFrame(dt);
@@ -256,27 +275,50 @@ export function TechAsteroidRain({
     };
 
     measure();
+    drawFrame(0);
     const observer = new ResizeObserver(() => {
       measure();
       drawFrame(0);
     });
     observer.observe(container);
 
+    const visibilityObserver = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry?.isIntersecting ?? true;
+        if (visible) startLoop();
+      },
+      { threshold: 0.01 }
+    );
+    visibilityObserver.observe(container);
+
+    const onVisibilityChange = () => {
+      if (!document.hidden) startLoop();
+    };
+    const onThemeChange = () => {
+      themeColors = getActiveThemePreset();
+      rebuildAtmoGrad();
+      drawFrame(0);
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener(THEME_EVENT_NAME, onThemeChange);
+
     const onMotionChange = (e: MediaQueryListEvent) => {
       reducedMotion = e.matches;
-      if (!reducedMotion && !rafId) {
-        last = performance.now();
-        rafId = requestAnimationFrame(tick);
+      if (!reducedMotion) {
+        startLoop();
       }
     };
     motionQuery.addEventListener("change", onMotionChange);
 
-    rafId = requestAnimationFrame(tick);
+    if (!reducedMotion) startLoop();
 
     return () => {
       alive = false;
       cancelAnimationFrame(rafId);
       observer.disconnect();
+      visibilityObserver.disconnect();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener(THEME_EVENT_NAME, onThemeChange);
       motionQuery.removeEventListener("change", onMotionChange);
     };
   }, [asteroids]);
@@ -295,11 +337,11 @@ export function TechAsteroidRain({
           ref={(el) => {
             iconRefs.current[idx] = el;
           }}
-          style={{ left: 0, top: 0 }}
+          style={{ left: 0, top: 0, willChange: "transform, opacity" }}
           className={`pointer-events-none absolute flex h-6 w-6 items-center justify-center border bg-[#0A0A0C]/95 ${
             a.isAccent
-              ? "border-[#FF5A36]/70 text-[#FF5A36]"
-              : "border-[#756A9F]/80 text-white"
+              ? "border-primary/70 text-primary"
+              : "border-accent/80 text-white"
           }`}
         >
           <TechIcon name={a.name} className="h-3.5 w-3.5" />

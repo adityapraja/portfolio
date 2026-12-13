@@ -32,6 +32,9 @@ const DOMAINS: Array<{ id: SkillProof["category"]; code: string; label: string }
   { id: "Infrastructure", code: "04", label: "Infrastructure" },
 ];
 
+const STUDYFORGE = PROJECTS.find((p) => p.id === "studyforge");
+const CAPACITY_CONNECT = PROJECTS.find((p) => p.id === "capacity-connect");
+
 const PROJECT_NODES: Array<{
   id: string;
   code: string;
@@ -41,17 +44,17 @@ const PROJECT_NODES: Array<{
 }> = [
   {
     id: "StudyForge",
-    code: "PRJ_01",
+    code: STUDYFORGE?.code ?? "PRJ_01",
     subtitle: "React · Express · Postgres · Docker",
-    href: "https://github.com/adityapraja/StudyForge",
-    liveUrl: "https://studyforge.adityapraja.in/",
+    href: STUDYFORGE?.repoUrl ?? "https://github.com/adityapraja/StudyForge",
+    liveUrl: STUDYFORGE?.liveUrl,
   },
   {
     id: "Capacity Connect",
-    code: "PRJ_02",
+    code: CAPACITY_CONNECT?.code ?? "PRJ_02",
     subtitle: "Next.js · MERN · Redis · CI",
-    href: "https://github.com/adityapraja/capacity-connect",
-    liveUrl: "https://capacity-connect-khaki-theta.vercel.app",
+    href: CAPACITY_CONNECT?.repoUrl ?? "https://github.com/adityapraja/capacity-connect",
+    liveUrl: CAPACITY_CONNECT?.liveUrl,
   },
   {
     id: "Portfolio",
@@ -117,7 +120,10 @@ export function SkillGraph({
     const container = containerRef.current;
     if (!container) return;
 
+    let rafId = 0;
+
     const computeEdges = () => {
+      rafId = 0;
       const box = container.getBoundingClientRect();
       if (box.width <= 0 || box.height <= 0) return;
 
@@ -186,10 +192,19 @@ export function SkillGraph({
       setEdges(nextEdges);
     };
 
+    const scheduleCompute = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(computeEdges);
+      }
+    };
+
     computeEdges();
-    const observer = new ResizeObserver(computeEdges);
+    const observer = new ResizeObserver(scheduleCompute);
     observer.observe(container);
-    return () => observer.disconnect();
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
   }, []);
 
   // Compute highlighted nodes & active edges for current hover/pin selection
@@ -344,7 +359,7 @@ export function SkillGraph({
                 {edges
                   .filter((e) => activeEdgeIds.has(e.id))
                   .map((edge) => {
-                    const color = edge.tier === "left" ? "#FF5A36" : "#756A9F";
+                    const color = edge.tier === "left" ? "var(--primary)" : "var(--accent)";
                     return (
                       <motion.g
                         key={edge.id}
@@ -420,21 +435,21 @@ export function SkillGraph({
                     }
                     className={`flex cursor-pointer items-center justify-between border px-3.5 py-3 text-left font-mono text-xs font-semibold transition-all ${
                       isFocus
-                        ? "border-[#FF5A36] bg-[#FF5A36]/15 text-white shadow-[0_0_20px_rgba(255,90,54,0.2)]"
+                        ? "border-primary bg-primary/15 text-white shadow-[0_0_20px_rgba(255,90,54,0.2)]"
                         : isSelected
-                          ? "border-[#FF5A36]/60 bg-[#0A0A0C] text-white"
+                          ? "border-primary/60 bg-[#0A0A0C] text-white"
                           : dimmed
                             ? "border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] opacity-35 hover:opacity-100"
-                            : "border-[#27272A] bg-[#0A0A0C] text-zinc-200 hover:border-[#FF5A36]/60"
+                            : "border-[#27272A] bg-[#0A0A0C] text-zinc-200 hover:border-primary/60"
                     }`}
                   >
                     <span className="flex items-center gap-2">
-                      <span className="text-[#FF5A36]">{dom.code}</span>
+                      <span className="text-primary">{dom.code}</span>
                       <span>{dom.label}</span>
                     </span>
                     <span
                       className={`h-1.5 w-1.5 ${
-                        isSelected ? "bg-[#FF5A36]" : "bg-[#27272A]"
+                        isSelected ? "bg-primary" : "bg-[#27272A]"
                       }`}
                     />
                   </button>
@@ -467,12 +482,12 @@ export function SkillGraph({
                     }
                     className={`flex cursor-pointer items-center justify-between border px-3 py-1.5 font-mono text-xs font-semibold transition-all ${
                       isFocus
-                        ? "border-[#FF5A36] bg-[#FF5A36] text-[#0A0A0C]"
+                        ? "border-primary bg-primary text-[#0A0A0C]"
                         : isSelected
-                          ? "border-[#FF5A36]/65 bg-[#FF5A36]/12 text-white"
+                          ? "border-primary/65 bg-primary/12 text-white"
                           : dimmed
                             ? "border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] opacity-35 hover:opacity-100"
-                            : "border-[#27272A] bg-[#0A0A0C] text-zinc-200 hover:border-[#FF5A36]/60"
+                            : "border-[#27272A] bg-[#0A0A0C] text-zinc-200 hover:border-primary/60"
                     }`}
                   >
                     <span>{skill.name}</span>
@@ -481,7 +496,7 @@ export function SkillGraph({
                         isFocus
                           ? "text-[#0A0A0C]"
                           : isSelected
-                            ? "text-[#FF5A36]"
+                            ? "text-primary"
                             : "text-zinc-600"
                       }`}
                     >
@@ -517,19 +532,19 @@ export function SkillGraph({
                     }
                     className={`flex cursor-pointer flex-col gap-1 border px-3.5 py-2.5 text-left transition-all ${
                       isFocus
-                        ? "border-[#756A9F] bg-[#756A9F]/20 text-white shadow-[0_0_20px_rgba(117,106,159,0.25)]"
+                        ? "border-accent bg-accent/20 text-white shadow-[0_0_20px_rgba(117,106,159,0.25)]"
                         : isSelected
-                          ? "border-[#756A9F]/70 bg-[#0A0A0C] text-white"
+                          ? "border-accent/70 bg-[#0A0A0C] text-white"
                           : dimmed
                             ? "border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] opacity-35 hover:opacity-100"
-                            : "border-[#27272A] bg-[#0A0A0C] text-zinc-200 hover:border-[#756A9F]/70"
+                            : "border-[#27272A] bg-[#0A0A0C] text-zinc-200 hover:border-accent/70"
                     }`}
                   >
                     <div className="flex items-center justify-between font-mono text-[10px] font-semibold">
-                      <span className="text-[#756A9F]">{proj.code}</span>
+                      <span className="text-accent">{proj.code}</span>
                       <span
                         className={`h-1.5 w-1.5 ${
-                          isSelected ? "bg-[#756A9F]" : "bg-[#27272A]"
+                          isSelected ? "bg-accent" : "bg-[#27272A]"
                         }`}
                       />
                     </div>
@@ -552,7 +567,7 @@ export function SkillGraph({
         <div className="flex flex-col justify-between gap-4 border border-[#27272A] bg-white/[0.015] p-5 sm:flex-row sm:items-center">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-semibold">
-              <span className="text-[#FF5A36]">{inspector.badge}</span>
+              <span className="text-primary">{inspector.badge}</span>
               <span className="text-[#27272A]">{"//"}</span>
               <span className="text-[#A1A1AA]">
                 {pinned || externalPin
@@ -573,7 +588,7 @@ export function SkillGraph({
                 href={lk.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 border border-[#27272A] bg-[#0A0A0C] px-3 py-1.5 text-white transition-colors hover:border-[#FF5A36]"
+                className="inline-flex items-center gap-1.5 border border-[#27272A] bg-[#0A0A0C] px-3 py-1.5 text-white transition-colors hover:border-primary"
               >
                 <span>{lk.label}</span>
                 <span aria-hidden="true">↗</span>
@@ -586,7 +601,7 @@ export function SkillGraph({
                   setPinned(null);
                   onClearHighlight();
                 }}
-                className="cursor-pointer border border-[#27272A] px-2.5 py-1.5 text-[#A1A1AA] transition-colors hover:border-[#756A9F] hover:text-white"
+                className="cursor-pointer border border-[#27272A] px-2.5 py-1.5 text-[#A1A1AA] transition-colors hover:border-accent hover:text-white"
               >
                 Clear
               </button>
@@ -596,7 +611,7 @@ export function SkillGraph({
       ) : (
         <div className="flex items-center justify-between border border-[#27272A] bg-white/[0.015] px-5 py-4 font-mono text-xs font-semibold text-[#A1A1AA]">
           <span>
-            <span className="text-[#FF5A36]">TRACE STANDBY</span> {"//"} Hover
+            <span className="text-primary">TRACE STANDBY</span> {"//"} Hover
             or click any domain, technology, or project node to reveal its
             dependency curves.
           </span>
