@@ -175,9 +175,39 @@ export function TechHalfGlobe({
     let speedScale = 1;
     let themeColors = getActiveThemePreset();
     const pointer = { active: false, nx: 0, ny: 0, sx: 0, sy: 0 };
+    let targetBlast = 0;
+    let blast = 0;
     let last = performance.now();
     let rafId = 0;
     let alive = true;
+
+    const DEBRIS = Array.from({ length: 44 }, (_, idx) => {
+      const seed = Math.sin(idx * 78.233 + 13.7) * 43758.5453;
+      const frac = seed - Math.floor(seed);
+      return {
+        angle: -Math.PI * 0.95 + ((idx + frac * 0.7) / 44) * Math.PI * 0.95 * 2 - Math.PI * 0.5,
+        dist: 0.65 + frac * 1.45,
+        lift: 20 + (idx % 6) * 14,
+        size: idx % 3 === 0 ? 3 : 2,
+        tone: idx % 3, // 0: primary, 1: accent, 2: white
+      };
+    });
+
+    const ICON_SCATTER = points.map((pt, idx) => {
+      const seed = Math.sin(idx * 45.164 + 7.31) * 19283.41;
+      const frac = seed - Math.floor(seed);
+      const baseAngle = Math.atan2(-pt.y, pt.x) + (frac - 0.5) * 0.85;
+      return {
+        dx: Math.cos(baseAngle) * (1.25 + (idx % 4) * 0.35),
+        dy: Math.sin(baseAngle) * (1.05 + (idx % 3) * 0.3) - 0.35,
+        rot: (idx % 2 === 0 ? 1 : -1) * (16 + (idx % 5) * 9),
+      };
+    });
+
+    const syncScrollTarget = () => {
+      const span = Math.max(240, window.innerHeight * 0.55);
+      targetBlast = Math.min(1, Math.max(0, (window.scrollY - 36) / span));
+    };
 
     const measure = () => {
       const rect = container.getBoundingClientRect();
@@ -188,7 +218,7 @@ export function TechHalfGlobe({
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
 
-      radius = Math.min(width * 0.44, height * 0.72);
+      radius = Math.min(Math.min(width, 780) * 0.44, height * 0.72);
       cx = width / 2;
       cy = height * 0.76;
     };
@@ -205,9 +235,27 @@ export function TechHalfGlobe({
     const drawWireframe = (
       currentYaw: number,
       currentPitch: number,
-      nowSeconds: number
+      nowSeconds: number,
+      currentBlast: number
     ) => {
       if (!width || !height) return;
+      const b = reducedMotion ? 0 : currentBlast;
+      const bEase = 1 - Math.pow(1 - b, 2.2);
+      const fadeOut = Math.max(0, 1 - b * 0.95);
+      const blastShift = (sx: number, sy: number, seed: number) => {
+        if (bEase <= 0.001) return { ox: 0, oy: 0 };
+        const dx = sx - cx;
+        const dy = sy - cy;
+        const len = Math.hypot(dx, dy) || 1;
+        const jit = Math.sin(seed * 19.73) * 0.45;
+        const nx = dx / len + jit;
+        const ny = dy / len - 0.25 + Math.cos(seed * 11.31) * 0.35;
+        return {
+          ox: nx * radius * 1.15 * bEase,
+          oy: ny * radius * 0.95 * bEase - 26 * bEase,
+        };
+      };
+
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
@@ -221,13 +269,14 @@ export function TechHalfGlobe({
         const y1 = cy - Math.sin(a1) * radius;
         const x2 = cx + Math.cos(a2) * radius;
         const y2 = cy - Math.sin(a2) * radius;
-        const fade = verticalFade((y1 + y2) * 0.5);
+        const fade = verticalFade((y1 + y2) * 0.5) * fadeOut;
         if (fade <= 0.01) continue;
+        const sh = blastShift((x1 + x2) * 0.5, (y1 + y2) * 0.5, s + 1);
         ctx.strokeStyle = `rgba(255, 255, 255, ${(0.16 * fade).toFixed(3)})`;
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
+        ctx.moveTo(x1 + sh.ox, y1 + sh.oy);
+        ctx.lineTo(x2 + sh.ox, y2 + sh.oy);
         ctx.stroke();
       }
 
@@ -261,15 +310,16 @@ export function TechHalfGlobe({
           const sy1 = cy - p1.y * radius;
           const sx2 = cx + p2.x * radius;
           const sy2 = cy - p2.y * radius;
-          const fade = verticalFade((sy1 + sy2) * 0.5);
+          const fade = verticalFade((sy1 + sy2) * 0.5) * fadeOut;
           if (fade <= 0.01) continue;
 
+          const sh = blastShift((sx1 + sx2) * 0.5, (sy1 + sy2) * 0.5, m * 17 + s);
           const depth = (p1.z + p2.z) * 0.5;
           const baseAlpha = depth >= 0 ? 0.14 : 0.045;
           ctx.strokeStyle = `rgba(255, 255, 255, ${(baseAlpha * fade).toFixed(3)})`;
           ctx.beginPath();
-          ctx.moveTo(sx1, sy1);
-          ctx.lineTo(sx2, sy2);
+          ctx.moveTo(sx1 + sh.ox, sy1 + sh.oy);
+          ctx.lineTo(sx2 + sh.ox, sy2 + sh.oy);
           ctx.stroke();
         }
       }
@@ -301,9 +351,10 @@ export function TechHalfGlobe({
           const sy1 = cy - p1.y * radius;
           const sx2 = cx + p2.x * radius;
           const sy2 = cy - p2.y * radius;
-          const fade = verticalFade((sy1 + sy2) * 0.5);
+          const fade = verticalFade((sy1 + sy2) * 0.5) * fadeOut;
           if (fade <= 0.01) continue;
 
+          const sh = blastShift((sx1 + sx2) * 0.5, (sy1 + sy2) * 0.5, li * 41 + s);
           const depth = (p1.z + p2.z) * 0.5;
           if (li === 1) {
             ctx.strokeStyle =
@@ -315,24 +366,31 @@ export function TechHalfGlobe({
             ctx.strokeStyle = `rgba(255, 255, 255, ${(baseAlpha * fade).toFixed(3)})`;
           }
           ctx.beginPath();
-          ctx.moveTo(sx1, sy1);
-          ctx.lineTo(sx2, sy2);
+          ctx.moveTo(sx1 + sh.ox, sy1 + sh.oy);
+          ctx.lineTo(sx2 + sh.ox, sy2 + sh.oy);
           ctx.stroke();
         }
       }
 
       // Great-circle flight arcs + moving flight trails between technologies
       const hoveredIdx = hoveredIdxRef.current;
-      for (const arc of flights) {
+      for (let arcIdx = 0; arcIdx < flights.length; arcIdx++) {
+        const arc = flights[arcIdx];
         const isHighlighted =
           hoveredIdx !== null &&
           (arc.fromIdx === hoveredIdx || arc.toIdx === hoveredIdx);
 
+        const arcShift = blastShift(
+          cx + Math.cos(arcIdx * 1.4) * radius * 0.6,
+          cy - Math.abs(Math.sin(arcIdx * 1.1)) * radius * 0.5,
+          arcIdx * 29 + 5
+        );
+
         const projected = arc.samples.map((pt) => {
           const r = rotatePoint(pt.x, pt.y, pt.z, currentYaw, currentPitch);
-          const sx = cx + r.x * radius;
-          const sy = cy - r.y * radius;
-          return { sx, sy, z: r.z, fade: verticalFade(sy) };
+          const sx = cx + r.x * radius + arcShift.ox * 1.15;
+          const sy = cy - r.y * radius + arcShift.oy * 1.15;
+          return { sx, sy, z: r.z, fade: verticalFade(sy) * fadeOut };
         });
 
         // Base flight route curve
@@ -410,30 +468,63 @@ export function TechHalfGlobe({
         }
       }
 
+      // Radial explosion debris pixels bursting out while scrolling past hero
+      if (b > 0.015 && b < 0.99) {
+        const sparkAlpha = Math.sin(b * Math.PI) * 0.9;
+        for (const d of DEBRIS) {
+          const dist = radius * (0.25 + d.dist * bEase * 1.45);
+          const px = cx + Math.cos(d.angle) * dist;
+          const py = cy + Math.sin(d.angle) * dist * 0.85 - d.lift * bEase;
+          ctx.fillStyle =
+            d.tone === 0
+              ? `rgba(${themeColors.primaryRgb}, ${sparkAlpha.toFixed(3)})`
+              : d.tone === 1
+                ? `rgba(${themeColors.accentRgb}, ${sparkAlpha.toFixed(3)})`
+                : `rgba(255, 255, 255, ${(sparkAlpha * 0.75).toFixed(3)})`;
+          ctx.fillRect(px - d.size / 2, py - d.size / 2, d.size, d.size);
+        }
+      }
+
       ctx.restore();
     };
 
     const lastZ = new Array<number>(points.length).fill(-1);
 
-    const updateIcons = (currentYaw: number, currentPitch: number) => {
+    const updateIcons = (
+      currentYaw: number,
+      currentPitch: number,
+      currentBlast: number
+    ) => {
+      const b = reducedMotion ? 0 : currentBlast;
+      const bEase = 1 - Math.pow(1 - b, 2);
+
       for (let i = 0; i < points.length; i++) {
         const el = itemRefs.current[i];
         if (!el) continue;
         const pt = points[i];
         const r = rotatePoint(pt.x, pt.y, pt.z, currentYaw, currentPitch);
 
-        const sx = cx + r.x * radius;
-        const sy = cy - r.y * radius;
-        const depthNorm = (r.z + 1) / 2; // 0 (back) .. 1 (front)
-        const isHovered = hoveredIdxRef.current === i;
-        const vFade = verticalFade(sy);
+        const baseSx = cx + r.x * radius;
+        const baseSy = cy - r.y * radius;
+        const scatter = ICON_SCATTER[i];
+        const sx = baseSx + scatter.dx * radius * bEase;
+        const sy = baseSy + scatter.dy * radius * bEase;
+        const rot = scatter.rot * bEase;
 
-        const scale = isHovered ? 1.14 : 0.72 + depthNorm * 0.34;
-        const opacity = isHovered ? 1 : (0.24 + depthNorm * 0.76) * Math.max(0.25, vFade);
+        const depthNorm = (r.z + 1) / 2; // 0 (back) .. 1 (front)
+        const isHovered = hoveredIdxRef.current === i && b < 0.15;
+        const vFade = verticalFade(baseSy);
+
+        const scale =
+          (isHovered ? 1.14 : 0.72 + depthNorm * 0.34) * (1 - bEase * 0.32);
+        const opacity =
+          (isHovered ? 1 : (0.24 + depthNorm * 0.76) * Math.max(0.25, vFade)) *
+          Math.max(0, 1 - b * 0.92);
         const zIndex = isHovered ? 40 : Math.round(depthNorm * 25) + 5;
 
-        el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+        el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${rot.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
         el.style.opacity = opacity.toFixed(3);
+        el.style.pointerEvents = b > 0.45 ? "none" : "auto";
         if (lastZ[i] !== zIndex) {
           lastZ[i] = zIndex;
           el.style.zIndex = String(zIndex);
@@ -457,6 +548,8 @@ export function TechHalfGlobe({
 
       const targetSpeed = hoveredIdxRef.current !== null ? 0.12 : 1;
       speedScale += (targetSpeed - speedScale) * Math.min(1, dt * 8);
+      blast += (targetBlast - blast) * Math.min(1, dt * 11);
+      if (Math.abs(targetBlast - blast) < 0.001) blast = targetBlast;
 
       pointer.sx += (pointer.nx - pointer.sx) * Math.min(1, dt * 6);
       pointer.sy += (pointer.ny - pointer.sy) * Math.min(1, dt * 6);
@@ -468,20 +561,22 @@ export function TechHalfGlobe({
       const activeYaw = yaw + pointer.sx * 0.35;
       const activePitch = 0.18 + pointer.sy * 0.12;
 
-      drawWireframe(activeYaw, activePitch, now / 1000);
-      updateIcons(activeYaw, activePitch);
+      drawWireframe(activeYaw, activePitch, now / 1000, blast);
+      updateIcons(activeYaw, activePitch, blast);
 
       rafId = requestAnimationFrame(frame);
     };
 
+    syncScrollTarget();
+    blast = targetBlast;
     measure();
     const observer = new ResizeObserver(() => {
       measure();
       if (!rafId) {
         const activeYaw = yaw + pointer.sx * 0.35;
         const activePitch = 0.18 + pointer.sy * 0.12;
-        drawWireframe(activeYaw, activePitch, performance.now() / 1000);
-        updateIcons(activeYaw, activePitch);
+        drawWireframe(activeYaw, activePitch, performance.now() / 1000, blast);
+        updateIcons(activeYaw, activePitch, blast);
       }
     });
     observer.observe(container);
@@ -489,18 +584,26 @@ export function TechHalfGlobe({
     const visibilityObserver = new IntersectionObserver(
       ([entry]) => {
         visible = entry?.isIntersecting ?? true;
-        if (visible) startLoop();
+        if (visible) {
+          syncScrollTarget();
+          startLoop();
+        }
       },
       { threshold: 0.01 }
     );
     visibilityObserver.observe(container);
 
+    const onScroll = () => {
+      syncScrollTarget();
+      if (visible && !rafId) startLoop();
+    };
     const onVisibilityChange = () => {
       if (!document.hidden) startLoop();
     };
     const onThemeChange = () => {
       themeColors = getActiveThemePreset();
     };
+    window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener(THEME_EVENT_NAME, onThemeChange);
 
@@ -533,6 +636,7 @@ export function TechHalfGlobe({
       cancelAnimationFrame(rafId);
       observer.disconnect();
       visibilityObserver.disconnect();
+      window.removeEventListener("scroll", onScroll);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener(THEME_EVENT_NAME, onThemeChange);
       container.removeEventListener("pointermove", onPointerMove);
@@ -545,7 +649,7 @@ export function TechHalfGlobe({
     <div className="relative flex w-full flex-col items-center">
       <div
         ref={containerRef}
-        className="relative h-[320px] w-full max-w-[780px] sm:h-[400px] lg:h-[430px]"
+        className="relative h-[320px] w-full max-w-5xl sm:h-[400px] lg:h-[430px]"
       >
         <canvas
           ref={canvasRef}
