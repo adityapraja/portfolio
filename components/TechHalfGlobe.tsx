@@ -1,0 +1,558 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { SKILLS } from "@/lib/portfolio-data";
+import { TechIcon } from "./TechIcons";
+
+interface GlobePoint {
+  name: string;
+  category: string;
+  x: number;
+  y: number;
+  z: number;
+}
+
+interface FlightArc {
+  fromIdx: number;
+  toIdx: number;
+  samples: Array<{ x: number; y: number; z: number }>;
+  speed: number;
+  phase: number;
+  accent: boolean;
+}
+
+const FLIGHT_PAIRS: Array<[string, string]> = [
+  ["TypeScript", "React"],
+  ["React", "Next.js"],
+  ["Next.js", "Node.js"],
+  ["Node.js", "Express"],
+  ["Express", "PostgreSQL"],
+  ["Express", "MongoDB"],
+  ["MongoDB", "Redis"],
+  ["PostgreSQL", "Docker"],
+  ["Docker", "GitHub Actions"],
+  ["GitHub Actions", "Vercel"],
+  ["Linux", "Docker"],
+  ["Python", "SQL"],
+];
+
+function buildFlightArcs(points: GlobePoint[]): FlightArc[] {
+  const indexByName = new Map(points.map((p, i) => [p.name, i]));
+  const SEGMENTS = 28;
+  const arcs: FlightArc[] = [];
+
+  FLIGHT_PAIRS.forEach(([fromName, toName], routeIdx) => {
+    const fromIdx = indexByName.get(fromName);
+    const toIdx = indexByName.get(toName);
+    if (fromIdx === undefined || toIdx === undefined) return;
+
+    const a = points[fromIdx];
+    const b = points[toIdx];
+    const dot = Math.max(-0.999, Math.min(0.999, a.x * b.x + a.y * b.y + a.z * b.z));
+    const omega = Math.acos(dot);
+    const sinOmega = Math.sin(omega);
+
+    const samples: Array<{ x: number; y: number; z: number }> = [];
+    for (let s = 0; s <= SEGMENTS; s++) {
+      const t = s / SEGMENTS;
+      let px: number;
+      let py: number;
+      let pz: number;
+      if (sinOmega < 0.001) {
+        px = (1 - t) * a.x + t * b.x;
+        py = (1 - t) * a.y + t * b.y;
+        pz = (1 - t) * a.z + t * b.z;
+        const len = Math.hypot(px, py, pz) || 1;
+        px /= len;
+        py /= len;
+        pz /= len;
+      } else {
+        const k1 = Math.sin((1 - t) * omega) / sinOmega;
+        const k2 = Math.sin(t * omega) / sinOmega;
+        px = k1 * a.x + k2 * b.x;
+        py = k1 * a.y + k2 * b.y;
+        pz = k1 * a.z + k2 * b.z;
+      }
+      // Lift flight arc smoothly above the sphere surface
+      const alt = 1 + 0.16 * Math.sin(Math.PI * t);
+      samples.push({ x: px * alt, y: py * alt, z: pz * alt });
+    }
+
+    arcs.push({
+      fromIdx,
+      toIdx,
+      samples,
+      speed: 0.34 + (routeIdx % 4) * 0.07,
+      phase: (routeIdx * 0.37) % 1.4,
+      accent: routeIdx % 2 === 0,
+    });
+  });
+
+  return arcs;
+}
+
+function buildUpperHemispherePoints(names: Array<{ name: string; category: string }>): GlobePoint[] {
+  const count = names.length;
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  return names.map((item, i) => {
+    // Distribute across upper dome (y in [0.24, 0.94]) so icons stay clear above the name
+    const t = (i + 0.5) / count;
+    const y = 0.24 + 0.68 * t;
+    const r = Math.sqrt(Math.max(0.01, 1 - y * y));
+    const phi = i * goldenAngle;
+    return {
+      name: item.name,
+      category: item.category,
+      x: Math.cos(phi) * r,
+      y,
+      z: Math.sin(phi) * r,
+    };
+  });
+}
+
+function rotatePoint(
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  pitch: number
+) {
+  const cosY = Math.cos(yaw);
+  const sinY = Math.sin(yaw);
+  const x1 = x * cosY - z * sinY;
+  const z1 = x * sinY + z * cosY;
+
+  const cosP = Math.cos(pitch);
+  const sinP = Math.sin(pitch);
+  const y2 = y * cosP - z1 * sinP;
+  const z2 = y * sinP + z1 * cosP;
+
+  return { x: x1, y: y2, z: z2 };
+}
+
+export function TechHalfGlobe({
+  onSelectSkill,
+}: {
+  onSelectSkill?: (skill: string) => void;
+}) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const hoveredIdxRef = useRef<number | null>(null);
+  const [hoveredName, setHoveredName] = useState<string | null>(null);
+
+  const points = useMemo(
+    () =>
+      buildUpperHemispherePoints(
+        SKILLS.map((s) => ({ name: s.name, category: s.category }))
+      ),
+    []
+  );
+
+  const flights = useMemo(() => buildFlightArcs(points), [points]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    const canvas = canvasRef.current;
+    if (!container || !canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let reducedMotion = motionQuery.matches;
+
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let radius = 160;
+    let cx = 0;
+    let cy = 0;
+
+    let yaw = 0.4;
+    let speedScale = 1;
+    const pointer = { active: false, nx: 0, ny: 0, sx: 0, sy: 0 };
+    let last = performance.now();
+    let rafId = 0;
+    let alive = true;
+
+    const measure = () => {
+      const rect = container.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      width = rect.width;
+      height = rect.height;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
+
+      radius = Math.min(width * 0.44, height * 0.72);
+      cx = width / 2;
+      cy = height * 0.76;
+    };
+
+    const verticalFade = (sy: number) => {
+      const start = height * 0.52;
+      const end = height * 0.98;
+      if (sy <= start) return 1;
+      if (sy >= end) return 0;
+      const t = (sy - start) / Math.max(1, end - start);
+      return 1 - t * t * (3 - 2 * t);
+    };
+
+    const drawWireframe = (
+      currentYaw: number,
+      currentPitch: number,
+      nowSeconds: number
+    ) => {
+      if (!width || !height) return;
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      // Soft outer silhouette arc fading down past equator
+      const arcSteps = 48;
+      for (let s = 0; s < arcSteps; s++) {
+        const a1 = Math.PI * 1.15 - (Math.PI * 1.3 * s) / arcSteps;
+        const a2 = Math.PI * 1.15 - (Math.PI * 1.3 * (s + 1)) / arcSteps;
+        const x1 = cx + Math.cos(a1) * radius;
+        const y1 = cy - Math.sin(a1) * radius;
+        const x2 = cx + Math.cos(a2) * radius;
+        const y2 = cy - Math.sin(a2) * radius;
+        const fade = verticalFade((y1 + y2) * 0.5);
+        if (fade <= 0.01) continue;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${(0.16 * fade).toFixed(3)})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+
+      // Meridians (12 vertical ribs extending smoothly past equator into soft fade)
+      const meridians = 12;
+      const latSteps = 22;
+      const minLat = -0.45;
+      const maxLat = Math.PI / 2;
+      for (let m = 0; m < meridians; m++) {
+        const phi = (Math.PI * 2 * m) / meridians;
+        for (let s = 0; s < latSteps; s++) {
+          const lat1 = minLat + (maxLat - minLat) * (s / latSteps);
+          const lat2 = minLat + (maxLat - minLat) * ((s + 1) / latSteps);
+
+          const p1 = rotatePoint(
+            Math.cos(phi) * Math.cos(lat1),
+            Math.sin(lat1),
+            Math.sin(phi) * Math.cos(lat1),
+            currentYaw,
+            currentPitch
+          );
+          const p2 = rotatePoint(
+            Math.cos(phi) * Math.cos(lat2),
+            Math.sin(lat2),
+            Math.sin(phi) * Math.cos(lat2),
+            currentYaw,
+            currentPitch
+          );
+
+          const sx1 = cx + p1.x * radius;
+          const sy1 = cy - p1.y * radius;
+          const sx2 = cx + p2.x * radius;
+          const sy2 = cy - p2.y * radius;
+          const fade = verticalFade((sy1 + sy2) * 0.5);
+          if (fade <= 0.01) continue;
+
+          const depth = (p1.z + p2.z) * 0.5;
+          const baseAlpha = depth >= 0 ? 0.14 : 0.045;
+          ctx.strokeStyle = `rgba(255, 255, 255, ${(baseAlpha * fade).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(sx1, sy1);
+          ctx.lineTo(sx2, sy2);
+          ctx.stroke();
+        }
+      }
+
+      // Latitude rings fading softly toward lower globe
+      const lats = [-0.26, 0.02, 0.32, 0.62, 0.86];
+      const lonSteps = 44;
+      for (let li = 0; li < lats.length; li++) {
+        const y0 = lats[li];
+        const rRing = Math.sqrt(Math.max(0, 1 - y0 * y0));
+        for (let s = 0; s < lonSteps; s++) {
+          const a1 = (Math.PI * 2 * s) / lonSteps;
+          const a2 = (Math.PI * 2 * (s + 1)) / lonSteps;
+          const p1 = rotatePoint(
+            Math.cos(a1) * rRing,
+            y0,
+            Math.sin(a1) * rRing,
+            currentYaw,
+            currentPitch
+          );
+          const p2 = rotatePoint(
+            Math.cos(a2) * rRing,
+            y0,
+            Math.sin(a2) * rRing,
+            currentYaw,
+            currentPitch
+          );
+          const sx1 = cx + p1.x * radius;
+          const sy1 = cy - p1.y * radius;
+          const sx2 = cx + p2.x * radius;
+          const sy2 = cy - p2.y * radius;
+          const fade = verticalFade((sy1 + sy2) * 0.5);
+          if (fade <= 0.01) continue;
+
+          const depth = (p1.z + p2.z) * 0.5;
+          if (li === 1) {
+            ctx.strokeStyle =
+              depth >= 0
+                ? `rgba(255, 90, 54, ${(0.3 * fade).toFixed(3)})`
+                : `rgba(117, 106, 159, ${(0.14 * fade).toFixed(3)})`;
+          } else {
+            const baseAlpha = depth >= 0 ? 0.12 : 0.04;
+            ctx.strokeStyle = `rgba(255, 255, 255, ${(baseAlpha * fade).toFixed(3)})`;
+          }
+          ctx.beginPath();
+          ctx.moveTo(sx1, sy1);
+          ctx.lineTo(sx2, sy2);
+          ctx.stroke();
+        }
+      }
+
+      // Great-circle flight arcs + moving flight trails between technologies
+      const hoveredIdx = hoveredIdxRef.current;
+      for (const arc of flights) {
+        const isHighlighted =
+          hoveredIdx !== null &&
+          (arc.fromIdx === hoveredIdx || arc.toIdx === hoveredIdx);
+
+        const projected = arc.samples.map((pt) => {
+          const r = rotatePoint(pt.x, pt.y, pt.z, currentYaw, currentPitch);
+          const sx = cx + r.x * radius;
+          const sy = cy - r.y * radius;
+          return { sx, sy, z: r.z, fade: verticalFade(sy) };
+        });
+
+        // Base flight route curve
+        for (let s = 0; s < projected.length - 1; s++) {
+          const p1 = projected[s];
+          const p2 = projected[s + 1];
+          const fade = Math.min(p1.fade, p2.fade);
+          if (fade <= 0.02) continue;
+          const depth = (p1.z + p2.z) * 0.5;
+          const depthAlpha = depth >= 0 ? 1 : 0.32;
+          const alpha =
+            (isHighlighted ? 0.52 : arc.accent ? 0.2 : 0.16) *
+            fade *
+            depthAlpha;
+          ctx.strokeStyle = isHighlighted
+            ? `rgba(255, 90, 54, ${alpha.toFixed(3)})`
+            : arc.accent
+              ? `rgba(255, 90, 54, ${alpha.toFixed(3)})`
+              : `rgba(117, 106, 159, ${alpha.toFixed(3)})`;
+          ctx.lineWidth = isHighlighted ? 1.4 : 1;
+          ctx.beginPath();
+          ctx.moveTo(p1.sx, p1.sy);
+          ctx.lineTo(p2.sx, p2.sy);
+          ctx.stroke();
+        }
+
+        if (reducedMotion) continue;
+
+        // Animated traveling flight pulse along the arc
+        const cycleLen = 1.45;
+        const headT = (nowSeconds * arc.speed + arc.phase) % cycleLen;
+        const tailLen = 0.34;
+        const tailT = headT - tailLen;
+
+        for (let s = 0; s < projected.length - 1; s++) {
+          const segT = (s + 0.5) / (projected.length - 1);
+          if (segT < tailT || segT > headT) continue;
+          const localProgress = (segT - tailT) / tailLen; // 0 at tail -> 1 at head
+          const p1 = projected[s];
+          const p2 = projected[s + 1];
+          const fade = Math.min(p1.fade, p2.fade);
+          if (fade <= 0.02) continue;
+          const depth = (p1.z + p2.z) * 0.5;
+          const depthFactor = depth >= 0 ? 1 : 0.35;
+          const pulseAlpha = Math.pow(localProgress, 1.4) * fade * depthFactor;
+
+          ctx.strokeStyle =
+            localProgress > 0.78
+              ? `rgba(255, 255, 255, ${pulseAlpha.toFixed(3)})`
+              : arc.accent || isHighlighted
+                ? `rgba(255, 90, 54, ${pulseAlpha.toFixed(3)})`
+                : `rgba(167, 139, 250, ${pulseAlpha.toFixed(3)})`;
+          ctx.lineWidth = localProgress > 0.7 ? 2 : 1.5;
+          ctx.beginPath();
+          ctx.moveTo(p1.sx, p1.sy);
+          ctx.lineTo(p2.sx, p2.sy);
+          ctx.stroke();
+        }
+
+        // Crisp nose beacon at headT while inside [0, 1]
+        if (headT >= 0 && headT <= 1) {
+          const exactIdx = headT * (projected.length - 1);
+          const i0 = Math.floor(exactIdx);
+          const i1 = Math.min(projected.length - 1, i0 + 1);
+          const frac = exactIdx - i0;
+          const hx = projected[i0].sx + (projected[i1].sx - projected[i0].sx) * frac;
+          const hy = projected[i0].sy + (projected[i1].sy - projected[i0].sy) * frac;
+          const hz = projected[i0].z + (projected[i1].z - projected[i0].z) * frac;
+          const hFade = verticalFade(hy);
+          if (hFade > 0.05) {
+            const bAlpha = hFade * (hz >= 0 ? 1 : 0.4);
+            ctx.fillStyle = `rgba(255, 255, 255, ${bAlpha.toFixed(3)})`;
+            ctx.fillRect(hx - 1.5, hy - 1.5, 3, 3);
+          }
+        }
+      }
+
+      ctx.restore();
+    };
+
+    const updateIcons = (currentYaw: number, currentPitch: number) => {
+      for (let i = 0; i < points.length; i++) {
+        const el = itemRefs.current[i];
+        if (!el) continue;
+        const pt = points[i];
+        const r = rotatePoint(pt.x, pt.y, pt.z, currentYaw, currentPitch);
+
+        const sx = cx + r.x * radius;
+        const sy = cy - r.y * radius;
+        const depthNorm = (r.z + 1) / 2; // 0 (back) .. 1 (front)
+        const isHovered = hoveredIdxRef.current === i;
+        const vFade = verticalFade(sy);
+
+        const scale = isHovered ? 1.14 : 0.72 + depthNorm * 0.34;
+        const opacity = isHovered ? 1 : (0.24 + depthNorm * 0.76) * Math.max(0.25, vFade);
+        const zIndex = isHovered ? 40 : Math.round(depthNorm * 25) + 5;
+
+        el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+        el.style.opacity = opacity.toFixed(3);
+        el.style.zIndex = String(zIndex);
+      }
+    };
+
+    const frame = (now: number) => {
+      rafId = 0;
+      if (!alive) return;
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+      last = now;
+
+      const targetSpeed = hoveredIdxRef.current !== null ? 0.12 : 1;
+      speedScale += (targetSpeed - speedScale) * Math.min(1, dt * 8);
+
+      pointer.sx += (pointer.nx - pointer.sx) * Math.min(1, dt * 6);
+      pointer.sy += (pointer.ny - pointer.sy) * Math.min(1, dt * 6);
+
+      if (!reducedMotion) {
+        yaw += dt * 0.26 * speedScale;
+      }
+
+      const activeYaw = yaw + pointer.sx * 0.35;
+      const activePitch = 0.18 + pointer.sy * 0.12;
+
+      drawWireframe(activeYaw, activePitch, now / 1000);
+      updateIcons(activeYaw, activePitch);
+
+      rafId = requestAnimationFrame(frame);
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+
+    const onPointerMove = (e: PointerEvent) => {
+      const rect = container.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      pointer.active = true;
+      pointer.nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+      pointer.ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+    };
+
+    const onPointerLeave = () => {
+      pointer.active = false;
+      pointer.nx = 0;
+      pointer.ny = 0;
+    };
+
+    container.addEventListener("pointermove", onPointerMove);
+    container.addEventListener("pointerleave", onPointerLeave);
+
+    const onMotionChange = (e: MediaQueryListEvent) => {
+      reducedMotion = e.matches;
+    };
+    motionQuery.addEventListener("change", onMotionChange);
+
+    rafId = requestAnimationFrame(frame);
+
+    return () => {
+      alive = false;
+      cancelAnimationFrame(rafId);
+      observer.disconnect();
+      container.removeEventListener("pointermove", onPointerMove);
+      container.removeEventListener("pointerleave", onPointerLeave);
+      motionQuery.removeEventListener("change", onMotionChange);
+    };
+  }, [points, flights]);
+
+  return (
+    <div className="relative flex w-full flex-col items-center">
+      <div
+        ref={containerRef}
+        className="relative h-[320px] w-full max-w-[780px] sm:h-[400px] lg:h-[430px]"
+      >
+        <canvas
+          ref={canvasRef}
+          aria-hidden="true"
+          className="pointer-events-none block h-full w-full"
+        />
+
+        {/* 3D Projected Technology Icon Nodes */}
+        {points.map((pt, idx) => {
+          const isHovered = hoveredName === pt.name;
+          return (
+            <button
+              key={pt.name}
+              ref={(el) => {
+                itemRefs.current[idx] = el;
+              }}
+              type="button"
+              aria-label={`Inspect ${pt.name} skill`}
+              onMouseEnter={() => {
+                hoveredIdxRef.current = idx;
+                setHoveredName(pt.name);
+              }}
+              onMouseLeave={() => {
+                hoveredIdxRef.current = null;
+                setHoveredName(null);
+              }}
+              onFocus={() => {
+                hoveredIdxRef.current = idx;
+                setHoveredName(pt.name);
+              }}
+              onBlur={() => {
+                hoveredIdxRef.current = null;
+                setHoveredName(null);
+              }}
+              onClick={() => onSelectSkill?.(pt.name)}
+              style={{ left: 0, top: 0 }}
+              className={`group absolute flex h-10 w-10 cursor-pointer items-center justify-center border transition-colors ${
+                isHovered
+                  ? "border-[#FF5A36] bg-[#0A0A0C] text-[#FF5A36] shadow-[0_0_16px_rgba(255,90,54,0.35)]"
+                  : "border-[#27272A] bg-[#0A0A0C]/90 text-white hover:border-[#FF5A36]"
+              }`}
+            >
+              <TechIcon name={pt.name} className="h-[18px] w-[18px]" />
+
+              {isHovered && (
+                <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap border border-[#FF5A36] bg-[#0A0A0C] px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-white uppercase">
+                  {pt.name}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

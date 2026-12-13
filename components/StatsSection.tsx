@@ -1,0 +1,478 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { motion } from "motion/react";
+import { PROFILE } from "@/lib/portfolio-data";
+import { SectionHeader } from "./SectionHeader";
+
+interface GitHubStats {
+  publicRepos: number;
+  followers: number;
+  totalStars: number;
+  languages: Array<{ name: string; pct: number; color: string }>;
+  recentRepos: Array<{ name: string; language: string | null; url: string }>;
+}
+
+interface LeetCodeStats {
+  ranking: number | null;
+  solved: { all: number; easy: number; medium: number; hard: number };
+  totals: { all: number; easy: number; medium: number; hard: number };
+}
+
+const LANG_COLORS = ["#FF5A36", "#756A9F", "#FFFFFF", "#A1A1AA"];
+
+const FALLBACK_GITHUB_REPOS = [
+  { name: "StudyForge", language: "JavaScript", url: "https://github.com/adityapraja/StudyForge" },
+  { name: "capacity-connect", language: "JavaScript", url: "https://github.com/adityapraja/capacity-connect" },
+];
+
+export function StatsSection() {
+  const [gh, setGh] = useState<GitHubStats | null>(null);
+  const [ghState, setGhState] = useState<"syncing" | "live" | "offline">("syncing");
+
+  const [lc, setLc] = useState<LeetCodeStats | null>(null);
+  const [lcState, setLcState] = useState<"syncing" | "live" | "offline">("syncing");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadGitHub() {
+      try {
+        const [userRes, reposRes] = await Promise.all([
+          fetch(`https://api.github.com/users/${PROFILE.handle}`, {
+            signal: controller.signal,
+            headers: { Accept: "application/vnd.github+json" },
+          }),
+          fetch(
+            `https://api.github.com/users/${PROFILE.handle}/repos?per_page=100&sort=pushed`,
+            {
+              signal: controller.signal,
+              headers: { Accept: "application/vnd.github+json" },
+            }
+          ),
+        ]);
+
+        if (!userRes.ok) {
+          setGhState("offline");
+          return;
+        }
+
+        const user = (await userRes.json()) as {
+          public_repos?: number;
+          followers?: number;
+        };
+
+        const repos = reposRes.ok
+          ? ((await reposRes.json()) as Array<{
+            name: string;
+            language: string | null;
+            stargazers_count?: number;
+            fork?: boolean;
+            html_url: string;
+          }>)
+          : [];
+
+        const ownRepos = repos.filter((r) => !r.fork);
+        const totalStars = ownRepos.reduce(
+          (sum, r) => sum + (r.stargazers_count ?? 0),
+          0
+        );
+
+        const langCounts = new Map<string, number>();
+        for (const repo of ownRepos) {
+          if (!repo.language) continue;
+          langCounts.set(repo.language, (langCounts.get(repo.language) ?? 0) + 1);
+        }
+
+        const totalLangRepos = Array.from(langCounts.values()).reduce(
+          (a, b) => a + b,
+          0
+        );
+
+        const languages = Array.from(langCounts.entries())
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 4)
+          .map(([name, count], idx) => ({
+            name,
+            pct: totalLangRepos > 0 ? Math.round((count / totalLangRepos) * 100) : 0,
+            color: LANG_COLORS[idx % LANG_COLORS.length],
+          }));
+
+        setGh({
+          publicRepos: user.public_repos ?? ownRepos.length,
+          followers: user.followers ?? 0,
+          totalStars,
+          languages,
+          recentRepos: ownRepos.slice(0, 2).map((r) => ({
+            name: r.name,
+            language: r.language,
+            url: r.html_url,
+          })),
+        });
+        setGhState("live");
+      } catch {
+        if (!controller.signal.aborted) {
+          setGhState("offline");
+        }
+      }
+    }
+
+    async function loadLeetCode() {
+      try {
+        const res = await fetch("/api/leetcode", { signal: controller.signal });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            ok?: boolean;
+            ranking?: number | null;
+            solved?: { all: number; easy: number; medium: number; hard: number };
+            totals?: { all: number; easy: number; medium: number; hard: number };
+          };
+
+          if (data.ok && data.solved && data.totals) {
+            setLc({
+              ranking: data.ranking ?? null,
+              solved: data.solved,
+              totals: data.totals,
+            });
+            setLcState("live");
+            return;
+          }
+        }
+      } catch {
+        // Fall through to browser mirror fallback
+      }
+
+      try {
+        const mirrorRes = await fetch(
+          `https://leetcode-stats-api.herokuapp.com/${PROFILE.handle}`,
+          { signal: controller.signal }
+        );
+        if (mirrorRes.ok) {
+          const mirror = (await mirrorRes.json()) as {
+            status?: string;
+            totalSolved?: number;
+            totalQuestions?: number;
+            easySolved?: number;
+            totalEasy?: number;
+            mediumSolved?: number;
+            totalMedium?: number;
+            hardSolved?: number;
+            totalHard?: number;
+            ranking?: number;
+          };
+
+          if (mirror.status === "success") {
+            setLc({
+              ranking: mirror.ranking ?? null,
+              solved: {
+                all: mirror.totalSolved ?? 0,
+                easy: mirror.easySolved ?? 0,
+                medium: mirror.mediumSolved ?? 0,
+                hard: mirror.hardSolved ?? 0,
+              },
+              totals: {
+                all: mirror.totalQuestions ?? 0,
+                easy: mirror.totalEasy ?? 0,
+                medium: mirror.totalMedium ?? 0,
+                hard: mirror.totalHard ?? 0,
+              },
+            });
+            setLcState("live");
+            return;
+          }
+        }
+      } catch {
+        // Ignore offline fallback error
+      }
+
+      if (!controller.signal.aborted) {
+        setLcState("offline");
+      }
+    }
+
+    loadGitHub();
+    loadLeetCode();
+
+    return () => controller.abort();
+  }, []);
+
+  const lcBuckets = lc
+    ? [
+      {
+        label: "Easy",
+        solved: lc.solved.easy,
+        total: Math.max(1, lc.totals.easy),
+        color: "#756A9F",
+      },
+      {
+        label: "Medium",
+        solved: lc.solved.medium,
+        total: Math.max(1, lc.totals.medium),
+        color: "#FF5A36",
+      },
+      {
+        label: "Hard",
+        solved: lc.solved.hard,
+        total: Math.max(1, lc.totals.hard),
+        color: "#FFFFFF",
+      },
+    ]
+    : [
+      { label: "Easy", solved: 0, total: 1, color: "#756A9F" },
+      { label: "Medium", solved: 0, total: 1, color: "#FF5A36" },
+      { label: "Hard", solved: 0, total: 1, color: "#FFFFFF" },
+    ];
+
+  const recentRepos = gh?.recentRepos.length ? gh.recentRepos : FALLBACK_GITHUB_REPOS;
+
+  return (
+    <section
+      id="stats"
+      aria-labelledby="stats-heading"
+      className="relative mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-20 sm:px-8"
+    >
+      <SectionHeader id="stats-heading" sectionName="stats" />
+
+      <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* GitHub Stats Panel */}
+        <motion.article
+          initial={{ opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.42 }}
+          className="flex flex-col justify-between border border-[#27272A] bg-[#0A0A0C] transition-colors hover:border-[#FF5A36]/60"
+        >
+          {/* Terminal Top Bar */}
+          <div className="flex items-center justify-between gap-2 border-b border-[#27272A] bg-white/[0.015] px-4 py-2.5 font-mono text-[11px] font-semibold">
+            <span className="truncate text-white">
+              <span className="text-[#FF5A36]">$</span> gh api users/{PROFILE.handle}
+            </span>
+            <span
+              className={`shrink-0 border px-2 py-0.5 text-[10px] tracking-wider uppercase ${ghState === "live"
+                ? "border-[#FF5A36]/60 text-[#FF5A36]"
+                : "border-[#27272A] text-[#A1A1AA]"
+                }`}
+            >
+              {ghState === "live"
+                ? "live"
+                : ghState === "syncing"
+                  ? "syncing..."
+                  : "profile"}
+            </span>
+          </div>
+
+          <div className="space-y-5 p-5">
+            {/* Key Counters */}
+            <div className="grid grid-cols-3 gap-3 font-mono">
+              <div className="border border-[#27272A] bg-white/[0.015] p-3">
+                <div className="text-[10px] text-[#A1A1AA] uppercase">Repos</div>
+                <div className="mt-1 font-display text-xl font-bold text-white tabular-nums">
+                  {gh ? gh.publicRepos : "—"}
+                </div>
+              </div>
+              <div className="border border-[#27272A] bg-white/[0.015] p-3">
+                <div className="text-[10px] text-[#A1A1AA] uppercase">Stars</div>
+                <div className="mt-1 font-display text-xl font-bold text-[#FF5A36] tabular-nums">
+                  {gh ? gh.totalStars : "—"}
+                </div>
+              </div>
+              <div className="border border-[#27272A] bg-white/[0.015] p-3">
+                <div className="text-[10px] text-[#A1A1AA] uppercase">Followers</div>
+                <div className="mt-1 font-display text-xl font-bold text-[#756A9F] tabular-nums">
+                  {gh ? gh.followers : "—"}
+                </div>
+              </div>
+            </div>
+
+            {/* Language Distribution Bar */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between font-mono text-[11px] font-semibold">
+                <span className="text-[#A1A1AA] uppercase">Top Languages</span>
+                <span className="text-[#756A9F]">
+                  {gh?.languages.length
+                    ? `${gh.languages.length} primary`
+                    : "TypeScript · JS"}
+                </span>
+              </div>
+
+              <div className="flex h-2 w-full overflow-hidden border border-[#27272A] bg-white/[0.02]">
+                {(gh?.languages.length
+                  ? gh.languages
+                  : [
+                    { name: "JavaScript", pct: 55, color: "#FF5A36" },
+                    { name: "TypeScript", pct: 35, color: "#756A9F" },
+                    { name: "Python", pct: 10, color: "#FFFFFF" },
+                  ]
+                ).map((lang) => (
+                  <div
+                    key={lang.name}
+                    style={{ width: `${Math.max(lang.pct, 4)}%`, backgroundColor: lang.color }}
+                    title={`${lang.name}: ${lang.pct}%`}
+                    className="h-full"
+                  />
+                ))}
+              </div>
+
+              <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10px] text-[#A1A1AA]">
+                {(gh?.languages.length
+                  ? gh.languages
+                  : [
+                    { name: "JavaScript", pct: 55, color: "#FF5A36" },
+                    { name: "TypeScript", pct: 35, color: "#756A9F" },
+                    { name: "Python", pct: 10, color: "#FFFFFF" },
+                  ]
+                ).map((lang) => (
+                  <span key={lang.name} className="inline-flex items-center gap-1.5">
+                    <span
+                      className="h-1.5 w-1.5"
+                      style={{ backgroundColor: lang.color }}
+                    />
+                    <span className="text-white">{lang.name}</span>
+                    {gh?.languages.length ? <span>{lang.pct}%</span> : null}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Recent Repositories */}
+            <div className="space-y-1.5 border-t border-[#27272A] pt-3.5 font-mono text-xs">
+              <div className="text-[10px] font-semibold text-[#A1A1AA] uppercase">
+                Active Repositories
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {recentRepos.map((repo) => (
+                  <a
+                    key={repo.name}
+                    href={repo.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 border border-[#27272A] bg-white/[0.02] px-2.5 py-1 text-[11px] text-white transition-colors hover:border-[#FF5A36] hover:text-[#FF5A36]"
+                  >
+                    <span>{repo.name}</span>
+                    {repo.language && (
+                      <span className="text-[10px] text-[#756A9F]">
+                        · {repo.language}
+                      </span>
+                    )}
+                  </a>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between border-t border-[#27272A] bg-white/[0.015] px-4 py-2.5 font-mono text-[11px] font-semibold">
+            <span className="text-[#A1A1AA]">@{PROFILE.handle}</span>
+            <a
+              href={PROFILE.github}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#FF5A36] transition-colors hover:text-[#FF7352]"
+            >
+              Open GitHub ↗
+            </a>
+          </div>
+        </motion.article>
+
+        {/* LeetCode Stats Panel */}
+        <motion.article
+          initial={{ opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.42, delay: 0.08 }}
+          className="flex flex-col justify-between border border-[#27272A] bg-[#0A0A0C] transition-colors hover:border-[#756A9F]/80"
+        >
+          {/* Terminal Top Bar */}
+          <div className="flex items-center justify-between gap-2 border-b border-[#27272A] bg-white/[0.015] px-4 py-2.5 font-mono text-[11px] font-semibold">
+            <span className="truncate text-white">
+              <span className="text-[#FF5A36]">$</span> leetcode --user {PROFILE.handle}
+            </span>
+            <span
+              className={`shrink-0 border px-2 py-0.5 text-[10px] tracking-wider uppercase ${lcState === "live"
+                ? "border-[#FF5A36]/60 text-[#FF5A36]"
+                : "border-[#27272A] text-[#A1A1AA]"
+                }`}
+            >
+              {lcState === "live"
+                ? "live"
+                : lcState === "syncing"
+                  ? "syncing..."
+                  : "profile"}
+            </span>
+          </div>
+
+          <div className="space-y-5 p-5">
+            {/* Total Solved + Rank Header */}
+            <div className="grid grid-cols-2 gap-3 font-mono">
+              <div className="border border-[#27272A] bg-white/[0.015] p-3">
+                <div className="text-[10px] text-[#A1A1AA] uppercase">
+                  Problems Solved
+                </div>
+                <div className="mt-1 flex items-baseline gap-1.5">
+                  <span className="font-display text-xl font-bold text-white tabular-nums">
+                    {lc ? lc.solved.all : "—"}
+                  </span>
+                  {lc && (
+                    <span className="text-[11px] text-[#A1A1AA] tabular-nums">
+                      / {lc.totals.all}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="border border-[#27272A] bg-white/[0.015] p-3">
+                <div className="text-[10px] text-[#A1A1AA] uppercase">
+                  Global Rank
+                </div>
+                <div className="mt-1 font-display text-xl font-bold text-[#756A9F] tabular-nums">
+                  {lc?.ranking ? `#${lc.ranking.toLocaleString()}` : "—"}
+                </div>
+              </div>
+            </div>
+
+            {/* Difficulty Progress Bars */}
+            <div className="space-y-3 font-mono text-xs">
+              {lcBuckets.map((bucket) => {
+                const ratio = lc
+                  ? Math.min(100, Math.round((bucket.solved / bucket.total) * 100))
+                  : 0;
+                return (
+                  <div key={bucket.label} className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-white">
+                        {bucket.label}
+                      </span>
+                      <span className="text-[#A1A1AA] tabular-nums">
+                        {lc ? `${bucket.solved} / ${bucket.total}` : "Python · DSA"}
+                      </span>
+                    </div>
+                    <div className="h-2 w-full border border-[#27272A] bg-white/[0.02]">
+                      <div
+                        className="h-full transition-all duration-500"
+                        style={{
+                          width: lc ? `${Math.max(ratio, bucket.solved > 0 ? 3 : 0)}%` : "0%",
+                          backgroundColor: bucket.color,
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between border-t border-[#27272A] bg-white/[0.015] px-4 py-2.5 font-mono text-[11px] font-semibold">
+            <span className="text-[#A1A1AA]">u/{PROFILE.handle} · Python</span>
+            <a
+              href={PROFILE.leetcode}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#756A9F] transition-colors hover:text-white"
+            >
+              Open LeetCode ↗
+            </a>
+          </div>
+        </motion.article>
+      </div>
+    </section>
+  );
+}
