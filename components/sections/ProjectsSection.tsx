@@ -278,11 +278,10 @@ function ProjectDetailModal({
                     ? { duration: 0 }
                     : { type: "spring", stiffness: 500, damping: 28 }
                 }
-                className={`cursor-pointer border border-b-0 px-4 py-2 transition-colors ${
-                  selected
-                    ? "border-[#27272A] border-t-primary bg-white/[0.025] text-white"
-                    : "border-transparent text-[#A1A1AA] hover:text-white"
-                }`}
+                className={`cursor-pointer border border-b-0 px-4 py-2 transition-colors ${selected
+                  ? "border-[#27272A] border-t-primary bg-white/[0.025] text-white"
+                  : "border-transparent text-[#A1A1AA] hover:text-white"
+                  }`}
               >
                 <span className={selected ? "text-primary" : "text-[#27272A]"}>
                   $

@@ -2,15 +2,18 @@
 
 import React from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { PROFILE } from "@/lib/portfolio-data";
+import { EDUCATION, PROFILE } from "@/lib/portfolio-data";
 
 const SPECS: Array<{ key: string; value: string; accent?: boolean }> = [
   { key: "user", value: `${PROFILE.handle}@linux`, accent: true },
   { key: "role", value: PROFILE.role },
+  {
+    key: "edu",
+    value: `${EDUCATION.shortDegree} · ${EDUCATION.shortInstitution} (${EDUCATION.status})`,
+  },
   { key: "stack", value: PROFILE.coreStack.join(" · ") },
   { key: "repos", value: "StudyForge · capacity-connect" },
   { key: "lead", value: "VCET Hackathon (Deputy Head)" },
-  { key: "editor", value: "Neovim / VS Code · Arch Linux" },
   { key: "status", value: "exit 0 — open to internships & builds", accent: true },
 ];
 

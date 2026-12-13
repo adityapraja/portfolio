@@ -49,9 +49,8 @@ export function Footer({
               key={link.id}
               href={`#${link.id}`}
               onClick={(event) => handleNavigate(event, link.id)}
-              className={`inline-flex min-h-11 items-center px-2 font-mono text-xs transition-colors hover:text-white ${
-                activeSection === link.id ? "text-primary" : "text-[#A1A1AA]"
-              }`}
+              className={`inline-flex min-h-11 items-center px-2 font-mono text-xs transition-colors hover:text-white ${activeSection === link.id ? "text-primary" : "text-[#A1A1AA]"
+                }`}
             >
               {link.label}
             </a>

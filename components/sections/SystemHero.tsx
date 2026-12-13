@@ -102,7 +102,7 @@ export function SystemHero({
             </span>
           </h1>
 
-          <div className="mt-4 max-w-3xl overflow-hidden">
+          <div className="mt-4 max-w-2xl overflow-hidden">
             <motion.p
               initial={reduceMotion ? false : { y: "100%" }}
               animate={{ y: 0 }}
@@ -111,9 +111,9 @@ export function SystemHero({
                 delay: reduceMotion ? 0 : 0.08,
                 ease: [0.22, 1, 0.36, 1],
               }}
-              className="text-base leading-[1.6] text-[#A1A1AA] sm:text-lg"
+              className="text-sm leading-[1.6] tracking-wide text-[#A1A1AA] sm:text-base"
             >
-              {PROFILE.summary}
+              &ldquo;{PROFILE.quote}&rdquo;
             </motion.p>
           </div>
 

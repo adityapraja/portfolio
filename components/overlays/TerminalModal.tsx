@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
+  EDUCATION,
   EXPERIENCE_ROLES,
   PROFILE,
   PROJECTS,
@@ -33,6 +34,7 @@ const KNOWN_COMMANDS = [
   "help",
   "whoami",
   "about",
+  "education",
   "fastfetch",
   "neofetch",
   "skills",
@@ -55,6 +57,7 @@ const QUICK_COMMANDS = [
   "help",
   "whoami",
   "about",
+  "education",
   "fastfetch",
   "projects",
   "skills",
@@ -195,7 +198,8 @@ function TerminalDialog({
       pushOutput(trimmed, [
         { tone: "heading", text: "AVAILABLE COMMANDS" },
         { tone: "text", text: "  whoami                Identity, role & core focus" },
-        { tone: "text", text: "  about                 Engineering overview & college leadership" },
+        { tone: "text", text: "  about                 Engineering overview, education & leadership" },
+        { tone: "text", text: "  education             Degree, college & current academic year" },
         { tone: "text", text: "  fastfetch             Arch-style developer specs readout" },
         { tone: "text", text: "  projects              Featured repositories & live deployments" },
         { tone: "text", text: "  cat <project>         Inspect 'studyforge' or 'capacity-connect'" },
@@ -230,6 +234,10 @@ function TerminalDialog({
           text: "Shipped full-stack products with server-authoritative PostgreSQL/Express APIs, Next.js App Router portals, Redis + BullMQ workers, Docker Compose, and GitHub Actions CI.",
         },
         {
+          tone: "text",
+          text: `Education: ${EDUCATION.degree} — ${EDUCATION.institution} (${EDUCATION.status}).`,
+        },
+        {
           tone: "accent",
           text: "Leadership: Deputy Head at VCET Hackathon (3rd Year) after Technical Team Member roles at VCET Hackathon & CSI VCET.",
         },
@@ -238,13 +246,22 @@ function TerminalDialog({
       return;
     }
 
+    if (base === "education" || base === "edu") {
+      pushOutput(trimmed, [
+        { tone: "heading", text: "EDUCATION" },
+        { tone: "accent", text: `${EDUCATION.degree} (${EDUCATION.status})` },
+        { tone: "text", text: EDUCATION.institution },
+      ]);
+      return;
+    }
+
     if (base === "fastfetch" || base === "neofetch") {
       const specs = [
         `user   : ${PROFILE.handle}@archlinux`,
         `role   : ${PROFILE.role}`,
+        `edu    : ${EDUCATION.shortDegree} · ${EDUCATION.shortInstitution} (${EDUCATION.status})`,
         `stack  : ${PROFILE.coreStack.join(" · ")}`,
         `repos  : StudyForge · capacity-connect`,
-        `lead   : VCET Hackathon (Deputy Head)`,
         `status : exit 0 — open to internships & builds`,
       ];
       pushOutput(trimmed, [

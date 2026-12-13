@@ -58,10 +58,19 @@ export const PROFILE = {
   coreStack: ["React", "Next.js", "Node.js", "PostgreSQL", "Docker"],
   summary:
     "Building server-authoritative web applications, containerized full-stack systems, and clean developer interfaces.",
+  quote: "If it works on my machine, I containerize the machine.",
   email: "adityapraja07@gmail.com",
   github: "https://github.com/adityapraja",
   linkedin: "https://www.linkedin.com/in/adityaprajapati13/",
   leetcode: "https://leetcode.com/u/adityapraja/",
+} as const;
+
+export const EDUCATION = {
+  institution: "Vidyavardhini's College of Engineering and Technology, Vasai",
+  shortInstitution: "VCET, Vasai",
+  degree: "Bachelor of Engineering in Information Technology",
+  shortDegree: "B.E. Information Technology",
+  status: "Third Year",
 } as const;
 
 export const PROJECTS: ProjectItem[] = [

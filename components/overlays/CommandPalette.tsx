@@ -423,9 +423,8 @@ function CommandPaletteDialog({
                       ? { duration: 0 }
                       : { type: "spring", stiffness: 500, damping: 28 }
                   }
-                  className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors ${
-                    selected ? "bg-primary/15 text-white" : "text-[#A1A1AA] hover:bg-white/[0.02]"
-                  }`}
+                  className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors ${selected ? "bg-primary/15 text-white" : "text-[#A1A1AA] hover:bg-white/[0.02]"
+                    }`}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <span className={selected ? "text-primary" : "text-[#27272A]"}>
@@ -437,11 +436,10 @@ function CommandPaletteDialog({
                     </span>
                   </div>
                   <span
-                    className={`shrink-0 border px-1.5 py-0.5 text-[9px] font-semibold tracking-wider ${
-                      selected
-                        ? "border-primary/60 text-primary"
-                        : "border-[#27272A] text-accent"
-                    }`}
+                    className={`shrink-0 border px-1.5 py-0.5 text-[9px] font-semibold tracking-wider ${selected
+                      ? "border-primary/60 text-primary"
+                      : "border-[#27272A] text-accent"
+                      }`}
                   >
                     {item.category}
                   </span>

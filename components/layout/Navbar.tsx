@@ -42,9 +42,8 @@ export function Navbar({
                 smoothScrollTo(item.id);
               }
             }}
-            className={`relative isolate shrink-0 px-3 py-1.5 font-display text-[11px] font-bold tracking-wider uppercase transition-colors sm:px-3.5 ${
-              isActive ? "text-white" : "text-[#A1A1AA] hover:text-white"
-            }`}
+            className={`relative isolate shrink-0 px-3 py-1.5 font-display text-[11px] font-bold tracking-wider uppercase transition-colors sm:px-3.5 ${isActive ? "text-white" : "text-[#A1A1AA] hover:text-white"
+              }`}
             whileTap={reduceMotion ? undefined : { scale: 0.97 }}
             transition={
               reduceMotion

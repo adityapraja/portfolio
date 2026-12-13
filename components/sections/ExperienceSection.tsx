@@ -2,7 +2,7 @@
 
 import React from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { EXPERIENCE_ROLES } from "@/lib/portfolio-data";
+import { EDUCATION, EXPERIENCE_ROLES } from "@/lib/portfolio-data";
 import { SectionHeader } from "../ui/SectionHeader";
 import { FastfetchCard } from "../widgets/FastfetchCard";
 
@@ -18,6 +18,43 @@ export function ExperienceSection() {
       <SectionHeader id="experience-heading" sectionName="experience" />
 
       <div className="mx-auto flex max-w-3xl flex-col gap-6">
+        {/* Education Card */}
+        <motion.article
+          initial={reduceMotion ? false : { opacity: 0, y: 14 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: reduceMotion ? 0 : 0.42 }}
+          className="flex flex-col gap-3 border border-primary/50 bg-[#0A0A0C] p-5 transition-colors hover:border-primary"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs font-semibold">
+            <span className="text-primary">
+              EDUCATION {"//"} {EDUCATION.status.toUpperCase()}
+            </span>
+            <span className="border border-[#27272A] bg-white/[0.02] px-2.5 py-0.5 text-[11px] text-[#A1A1AA]">
+              Undergraduate
+            </span>
+          </div>
+
+          <h3 className="font-display text-xl font-bold text-white">
+            {EDUCATION.degree}
+          </h3>
+
+          <p className="text-sm leading-[1.6] text-[#A1A1AA]">
+            {EDUCATION.institution}
+          </p>
+
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {["B.E. IT", EDUCATION.shortInstitution, EDUCATION.status].map((tag) => (
+              <span
+                key={tag}
+                className="border border-[#27272A] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#A1A1AA]"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+        </motion.article>
+
         {/* Roles Timeline */}
         <div className="relative flex flex-col gap-5 border-l border-[#27272A] pl-6 sm:pl-8">
           {EXPERIENCE_ROLES.map((item, idx) => (
