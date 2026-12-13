@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { motion, useReducedMotion, useScroll } from "motion/react";
+import { motion, useScroll } from "motion/react";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
 import { SystemHero } from "../sections/SystemHero";
@@ -30,13 +30,23 @@ const TerminalModal = dynamic(
 const SECTION_IDS = ["hero", "projects", "skills", "stats", "experience", "contact"] as const;
 
 export function PortfolioShell() {
-  const reduceMotion = useReducedMotion() ?? false;
   const { scrollYProgress } = useScroll();
   const [highlightedSkill, setHighlightedSkill] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<string>("hero");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(false);
   const scrollLockUntilRef = useRef(0);
+  const stateRef = useRef({
+    activeSection: "hero",
+    paletteOpen: false,
+    terminalOpen: false,
+  });
+
+  useEffect(() => {
+    stateRef.current.activeSection = activeSection;
+    stateRef.current.paletteOpen = paletteOpen;
+    stateRef.current.terminalOpen = terminalOpen;
+  }, [activeSection, paletteOpen, terminalOpen]);
 
   const openPalette = useCallback(() => setPaletteOpen(true), []);
   const closePalette = useCallback(() => setPaletteOpen(false), []);
@@ -51,7 +61,7 @@ export function PortfolioShell() {
         ? "experience"
         : "hero";
     setActiveSection(normalized);
-    scrollLockUntilRef.current = performance.now() + 900;
+    scrollLockUntilRef.current = performance.now() + 620;
     smoothScrollTo(id);
   }, []);
 
@@ -124,6 +134,7 @@ export function PortfolioShell() {
     window.addEventListener("resize", scheduleSync);
     window.addEventListener("wheel", releaseLockOnManualInput, { passive: true });
     window.addEventListener("touchstart", releaseLockOnManualInput, { passive: true });
+    window.addEventListener("pointerdown", releaseLockOnManualInput, { passive: true });
 
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
@@ -131,6 +142,7 @@ export function PortfolioShell() {
       window.removeEventListener("resize", scheduleSync);
       window.removeEventListener("wheel", releaseLockOnManualInput);
       window.removeEventListener("touchstart", releaseLockOnManualInput);
+      window.removeEventListener("pointerdown", releaseLockOnManualInput);
     };
   }, []);
 
@@ -153,7 +165,9 @@ export function PortfolioShell() {
         return;
       }
 
-      if (paletteOpen || terminalOpen || isTypingTarget(e.target)) return;
+      const { paletteOpen: isPalette, terminalOpen: isTerm, activeSection: currentSection } =
+        stateRef.current;
+      if (isPalette || isTerm || isTypingTarget(e.target)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (document.querySelector('[role="dialog"]')) return;
 
@@ -182,7 +196,7 @@ export function PortfolioShell() {
         e.preventDefault();
         const currentIdx = Math.max(
           0,
-          SECTION_IDS.indexOf(activeSection as (typeof SECTION_IDS)[number])
+          SECTION_IDS.indexOf(currentSection as (typeof SECTION_IDS)[number])
         );
         const nextIdx =
           e.key === "j"
@@ -206,7 +220,7 @@ export function PortfolioShell() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeSection, navigateToSection, paletteOpen, terminalOpen]);
+  }, [navigateToSection]);
 
   return (
     <div className="relative flex min-h-dvh flex-1 flex-col bg-[#0A0A0C] text-white">
@@ -215,7 +229,7 @@ export function PortfolioShell() {
         className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-0.5"
       >
         <motion.div
-          className="h-full origin-left bg-primary"
+          className="h-full origin-left transform-gpu bg-primary"
           style={{ scaleX: scrollYProgress }}
         />
       </div>
@@ -243,15 +257,7 @@ export function PortfolioShell() {
         onOpenPalette={openPalette}
       />
 
-      <motion.main
-        initial={reduceMotion ? false : { opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{
-          duration: reduceMotion ? 0 : 0.3,
-          ease: [0.22, 1, 0.36, 1],
-        }}
-        className="relative z-10 flex flex-1 flex-col"
-      >
+      <main className="relative z-10 flex flex-1 flex-col">
         <SystemHero
           onSelectSkill={handleSelectSkill}
           onOpenTerminal={openTerminal}
@@ -264,7 +270,7 @@ export function PortfolioShell() {
         <StatsSection />
         <ExperienceSection />
         <ContactSection />
-      </motion.main>
+      </main>
 
       <div className="relative z-10">
         <Footer
