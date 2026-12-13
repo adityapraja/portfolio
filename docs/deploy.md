@@ -89,11 +89,19 @@ To enable direct server-side email delivery without opening a local mail app, co
 
 ---
 
-## 5. Custom Domain Setup
+## 5. Custom Domain Setup (`adityapraja.in`)
 
-1. Open **Vercel → Project → Settings → Domains**.
-2. Add your domain (e.g., `adityapraja.in` or `www.adityapraja.in`).
-3. Update your DNS provider with the `A` / `CNAME` records shown by Vercel. HTTPS certificates provision automatically.
+Since `studyforge.adityapraja.in` is already in use, keep its existing DNS record untouched and only configure the root (`@`) and `www` records for this portfolio.
+
+1. Open **Vercel → Portfolio Project → Settings → Domains**.
+2. Add `adityapraja.in` (Vercel will also offer to add `www.adityapraja.in` and redirect `www` → `adityapraja.in` — keep that redirect enabled).
+3. In your domain registrar's DNS settings (or Cloudflare/Namecheap/GoDaddy DNS), add the exact records Vercel displays in the Domains panel (typically):
+   - **Apex (`@` / `adityapraja.in`)**: `A` record pointing to the IPv4 address shown in Vercel (typically `76.76.21.21` or project-specific IP shown in your Vercel Domains screen).
+   - **WWW (`www`)**: `CNAME` record pointing to the target shown in Vercel (typically `cname.vercel-dns.com` or project-specific CNAME).
+   - **Leave `studyforge` untouched**: Do **not** remove or overwrite your existing `studyforge` subdomain record.
+4. If using Cloudflare DNS in front of Vercel, set SSL/TLS mode to **Full (strict)** and keep Vercel verification `CNAME` records as **DNS only** (grey cloud) until SSL issues cleanly.
+5. Wait for Vercel to show **Valid Configuration** and auto-provision Let's Encrypt HTTPS certificates (usually 1–10 minutes).
+6. *(Optional)* If using Resend for `/api/contact`, you can also verify `adityapraja.in` in **Resend → Domains** and set `CONTACT_FROM_EMAIL=Aditya <contact@adityapraja.in>`.
 
 ---
 
