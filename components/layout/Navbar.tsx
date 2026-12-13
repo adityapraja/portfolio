@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { smoothScrollTo } from "@/lib/smooth-scroll";
 
 const NAV_ITEMS = [
@@ -21,6 +21,8 @@ export function Navbar({
   onSelectSection?: (id: string) => void;
   onOpenPalette?: () => void;
 }) {
+  const reduceMotion = useReducedMotion() ?? false;
+
   return (
     <nav
       aria-label="Section navigation"
@@ -29,7 +31,7 @@ export function Navbar({
       {NAV_ITEMS.map((item) => {
         const isActive = activeId === item.id;
         return (
-          <a
+          <motion.a
             key={item.id}
             href={`#${item.id}`}
             onClick={(e) => {
@@ -43,32 +45,48 @@ export function Navbar({
             className={`relative isolate shrink-0 px-3 py-1.5 font-display text-[11px] font-bold tracking-wider uppercase transition-colors sm:px-3.5 ${
               isActive ? "text-white" : "text-[#A1A1AA] hover:text-white"
             }`}
+            whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+            transition={
+              reduceMotion
+                ? { duration: 0 }
+                : { type: "spring", stiffness: 500, damping: 28 }
+            }
           >
             {isActive && (
               <motion.span
-                layoutId="nav-active-pill"
-                transition={{ type: "spring", stiffness: 360, damping: 32 }}
-                className="pointer-events-none absolute inset-0 z-0 border border-primary/50 bg-primary/20"
+                layoutId="nav-active-underline"
+                transition={
+                  reduceMotion
+                    ? { duration: 0 }
+                    : { type: "spring", stiffness: 360, damping: 32 }
+                }
+                className="pointer-events-none absolute inset-x-3 bottom-0 z-0 h-px bg-primary shadow-[0_0_8px_rgba(255,90,54,0.7)]"
               />
             )}
             <span className="relative z-10">{item.label}</span>
-          </a>
+          </motion.a>
         );
       })}
 
       {onOpenPalette && (
         <>
           <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-[#27272A]" />
-          <button
+          <motion.button
             type="button"
             onClick={onOpenPalette}
             aria-label="Open command palette"
             title="Open Command Palette (Ctrl+K)"
             className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 border border-[#27272A] bg-white/[0.02] px-2.5 py-1.5 font-mono text-[10px] font-semibold text-[#A1A1AA] transition-colors hover:border-primary hover:text-white"
+            whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+            transition={
+              reduceMotion
+                ? { duration: 0 }
+                : { type: "spring", stiffness: 500, damping: 28 }
+            }
           >
             <span className="text-primary">&gt;_</span>
             <span className="hidden sm:inline">Ctrl+K</span>
-          </button>
+          </motion.button>
         </>
       )}
     </nav>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { PROFILE } from "@/lib/portfolio-data";
 import { SectionHeader } from "../ui/SectionHeader";
 
@@ -27,6 +27,7 @@ const FALLBACK_GITHUB_REPOS = [
 ];
 
 export function StatsSection() {
+  const reduceMotion = useReducedMotion() ?? false;
   const [gh, setGh] = useState<GitHubStats | null>(null);
   const [ghState, setGhState] = useState<"syncing" | "live" | "offline">("syncing");
 
@@ -236,10 +237,10 @@ export function StatsSection() {
       <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-2">
         {/* GitHub Stats Panel */}
         <motion.article
-          initial={{ opacity: 0, y: 18 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.42 }}
+          transition={{ duration: reduceMotion ? 0 : 0.42 }}
           className="flex flex-col justify-between border border-[#27272A] bg-[#0A0A0C] transition-colors hover:border-primary/60"
         >
           {/* Terminal Top Bar */}
@@ -375,10 +376,13 @@ export function StatsSection() {
 
         {/* LeetCode Stats Panel */}
         <motion.article
-          initial={{ opacity: 0, y: 18 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.42, delay: 0.08 }}
+          transition={{
+            duration: reduceMotion ? 0 : 0.42,
+            delay: reduceMotion ? 0 : 0.08,
+          }}
           className="flex flex-col justify-between border border-[#27272A] bg-[#0A0A0C] transition-colors hover:border-accent/80"
         >
           {/* Terminal Top Bar */}

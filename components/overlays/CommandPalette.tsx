@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { PROFILE, PROJECTS, SKILLS } from "@/lib/portfolio-data";
 import { copyToClipboard } from "@/lib/clipboard";
 import { smoothScrollTo } from "@/lib/smooth-scroll";
@@ -59,6 +59,7 @@ function CommandPaletteDialog({
   onSelectSkill?: (skill: string) => void;
   onOpenTerminal?: () => void;
 }) {
+  const reduceMotion = useReducedMotion() ?? false;
   const [query, setQuery] = useState("");
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [output, setOutput] = useState<string[] | null>(null);
@@ -327,10 +328,10 @@ function CommandPaletteDialog({
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
+      initial={reduceMotion ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.16 }}
+      transition={{ duration: reduceMotion ? 0 : 0.3 }}
       onClick={onClose}
       className="fixed inset-0 z-[70] flex items-start justify-center bg-black/75 px-4 pt-20 backdrop-blur-sm sm:pt-28"
     >
@@ -338,10 +339,13 @@ function CommandPaletteDialog({
         role="dialog"
         aria-modal="true"
         aria-label="Terminal Command Palette"
-        initial={{ opacity: 0, y: -10, scale: 0.99 }}
+        initial={reduceMotion ? false : { opacity: 0, y: -10, scale: 0.99 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: -8, scale: 0.99 }}
-        transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.99 }}
+        transition={{
+          duration: reduceMotion ? 0 : 0.3,
+          ease: [0.22, 1, 0.36, 1],
+        }}
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-xl border border-[#27272A] bg-[#0A0A0C] shadow-[0_24px_80px_rgba(0,0,0,0.9)]"
       >
@@ -352,13 +356,19 @@ function CommandPaletteDialog({
             <span className="text-white">adityapraja@linux</span>
             <span className="text-accent">#{activeSection}</span>
           </div>
-          <button
+          <motion.button
             type="button"
             onClick={onClose}
+            whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+            transition={
+              reduceMotion
+                ? { duration: 0 }
+                : { type: "spring", stiffness: 500, damping: 28 }
+            }
             className="cursor-pointer border border-[#27272A] px-2 py-0.5 text-[10px] text-[#A1A1AA] transition-colors hover:border-primary hover:text-white"
           >
             ESC
-          </button>
+          </motion.button>
         </div>
 
         {/* Prompt Input */}
@@ -402,11 +412,17 @@ function CommandPaletteDialog({
             filtered.map((item, idx) => {
               const selected = idx === safeIdx;
               return (
-                <button
+                <motion.button
                   key={item.id}
                   type="button"
                   onMouseEnter={() => setSelectedIdx(idx)}
                   onClick={() => item.run()}
+                  whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+                  transition={
+                    reduceMotion
+                      ? { duration: 0 }
+                      : { type: "spring", stiffness: 500, damping: 28 }
+                  }
                   className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors ${
                     selected ? "bg-primary/15 text-white" : "text-[#A1A1AA] hover:bg-white/[0.02]"
                   }`}
@@ -429,7 +445,7 @@ function CommandPaletteDialog({
                   >
                     {item.category}
                   </span>
-                </button>
+                </motion.button>
               );
             })
           )}

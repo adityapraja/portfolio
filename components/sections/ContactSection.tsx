@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { PROFILE } from "@/lib/portfolio-data";
 import { copyToClipboard } from "@/lib/clipboard";
 import { SectionHeader } from "../ui/SectionHeader";
@@ -9,6 +9,7 @@ import { SectionHeader } from "../ui/SectionHeader";
 const TOPICS = ["Internship / Role", "Collaboration", "General"] as const;
 
 export function ContactSection() {
+  const reduceMotion = useReducedMotion() ?? false;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [topic, setTopic] = useState<(typeof TOPICS)[number]>("Internship / Role");
@@ -109,10 +110,10 @@ export function ContactSection() {
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
         {/* Direct Channels */}
         <motion.div
-          initial={{ opacity: 0, y: 18 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.45 }}
+          transition={{ duration: reduceMotion ? 0 : 0.45 }}
           className="flex flex-col justify-between gap-6 border border-[#27272A] bg-white/[0.015] p-6 lg:col-span-5"
         >
           <div className="space-y-4">
@@ -130,13 +131,19 @@ export function ContactSection() {
                 >
                   {PROFILE.email}
                 </a>
-                <button
+                <motion.button
                   type="button"
                   onClick={handleCopy}
+                  whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+                  transition={
+                    reduceMotion
+                      ? { duration: 0 }
+                      : { type: "spring", stiffness: 500, damping: 28 }
+                  }
                   className="shrink-0 cursor-pointer border border-[#27272A] px-2.5 py-1 text-[11px] text-[#A1A1AA] transition-colors hover:border-primary hover:text-white"
                 >
                   {copiedEmail ? "Copied ✓" : "Copy"}
-                </button>
+                </motion.button>
               </div>
 
               <a
@@ -171,10 +178,13 @@ export function ContactSection() {
         <motion.form
           onSubmit={handleSubmit}
           noValidate
-          initial={{ opacity: 0, y: 18 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.45, delay: 0.08 }}
+          transition={{
+            duration: reduceMotion ? 0 : 0.45,
+            delay: reduceMotion ? 0 : 0.08,
+          }}
           className="flex flex-col gap-5 border border-[#27272A] bg-[#0A0A0C] p-6 lg:col-span-7"
         >
           {/* Topic selector */}
@@ -186,10 +196,16 @@ export function ContactSection() {
               {TOPICS.map((item) => {
                 const selected = topic === item;
                 return (
-                  <button
+                  <motion.button
                     key={item}
                     type="button"
                     onClick={() => setTopic(item)}
+                    whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+                    transition={
+                      reduceMotion
+                        ? { duration: 0 }
+                        : { type: "spring", stiffness: 500, damping: 28 }
+                    }
                     className={`relative cursor-pointer border px-3.5 py-1.5 font-mono text-xs font-semibold transition-colors ${
                       selected
                         ? "border-primary text-white"
@@ -199,12 +215,16 @@ export function ContactSection() {
                     {selected && (
                       <motion.span
                         layoutId="contact-topic-pill"
-                        transition={{ type: "spring", stiffness: 360, damping: 30 }}
+                        transition={
+                          reduceMotion
+                            ? { duration: 0 }
+                            : { type: "spring", stiffness: 360, damping: 30 }
+                        }
                         className="absolute inset-0 -z-10 bg-primary/20"
                       />
                     )}
                     {item}
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
@@ -278,9 +298,10 @@ export function ContactSection() {
             {status === "error" && (
               <motion.p
                 key="error"
-                initial={{ opacity: 0, y: -4 }}
+                initial={reduceMotion ? false : { opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
+                transition={{ duration: reduceMotion ? 0 : 0.2 }}
                 className="font-mono text-xs font-semibold text-rose-400"
               >
                 {errorMsg}
@@ -290,9 +311,10 @@ export function ContactSection() {
             {status === "sent" && (
               <motion.p
                 key="sent"
-                initial={{ opacity: 0, y: -4 }}
+                initial={reduceMotion ? false : { opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
+                transition={{ duration: reduceMotion ? 0 : 0.2 }}
                 className="font-mono text-xs font-semibold text-primary"
               >
                 ✓ Message delivered directly to {PROFILE.email}.
@@ -302,9 +324,10 @@ export function ContactSection() {
             {status === "mailto" && (
               <motion.p
                 key="mailto"
-                initial={{ opacity: 0, y: -4 }}
+                initial={reduceMotion ? false : { opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
+                transition={{ duration: reduceMotion ? 0 : 0.2 }}
                 className="font-mono text-xs font-semibold text-primary"
               >
                 ✓ Opened your email client and copied the draft message. If it
@@ -314,14 +337,24 @@ export function ContactSection() {
           </AnimatePresence>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <button
+            <motion.button
               type="submit"
               disabled={status === "sending"}
+              whileTap={
+                reduceMotion || status === "sending"
+                  ? undefined
+                  : { scale: 0.97 }
+              }
+              transition={
+                reduceMotion
+                  ? { duration: 0 }
+                  : { type: "spring", stiffness: 500, damping: 28 }
+              }
               className="inline-flex h-11 cursor-pointer items-center gap-2 bg-primary px-6 font-mono text-xs font-semibold tracking-wider text-[#0A0A0C] uppercase transition-all hover:-translate-y-0.5 hover:bg-primary-hover disabled:cursor-wait disabled:opacity-65"
             >
               <span>{status === "sending" ? "Sending..." : "Send Message"}</span>
               <span aria-hidden="true">→</span>
-            </button>
+            </motion.button>
 
             <span className="font-mono text-[11px] text-[#A1A1AA]">
               Delivers directly to {PROFILE.email}

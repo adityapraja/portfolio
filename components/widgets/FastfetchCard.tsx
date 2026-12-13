@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { PROFILE } from "@/lib/portfolio-data";
 
 const SPECS: Array<{ key: string; value: string; accent?: boolean }> = [
@@ -26,13 +26,15 @@ const ASCII_MARK = [
 const PALETTE_SWATCHES = ["#0A0A0C", "#27272A", "var(--accent)", "var(--primary)", "#A1A1AA", "#FFFFFF"];
 
 export function FastfetchCard() {
+  const reduceMotion = useReducedMotion() ?? false;
+
   return (
     <motion.div
       id="fastfetch"
-      initial={{ opacity: 0, y: 14 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 14 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.2 }}
-      transition={{ duration: 0.42 }}
+      transition={{ duration: reduceMotion ? 0 : 0.42 }}
       className="scroll-mt-24 border border-[#27272A] bg-[#0A0A0C]"
     >
       {/* Terminal Top Bar */}

@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { motion } from "motion/react";
+import React, { useEffect, useRef, useState } from "react";
+import { motion, useInView, useReducedMotion } from "motion/react";
 
 interface SectionHeaderProps {
   id: string;
@@ -14,12 +14,32 @@ export function SectionHeader({
   sectionName,
   className = "mb-10 text-center",
 }: SectionHeaderProps) {
+  const reduceMotion = useReducedMotion() ?? false;
+  const nameRef = useRef<HTMLSpanElement | null>(null);
+  const isInView = useInView(nameRef, { once: true, amount: 0.6 });
+  const [typedCharacters, setTypedCharacters] = useState(0);
+
+  useEffect(() => {
+    if (reduceMotion || !isInView) return;
+
+    let count = 0;
+    const intervalId = window.setInterval(() => {
+      count += 1;
+      setTypedCharacters(count);
+      if (count >= sectionName.length) {
+        window.clearInterval(intervalId);
+      }
+    }, 55);
+
+    return () => window.clearInterval(intervalId);
+  }, [isInView, reduceMotion, sectionName]);
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 18 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 18 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.2 }}
-      transition={{ duration: 0.45 }}
+      transition={{ duration: reduceMotion ? 0 : 0.45 }}
       className={className}
     >
       <h2
@@ -28,11 +48,20 @@ export function SectionHeader({
       >
         <span className="text-[#A1A1AA]">adityapraja</span>
         <span className="text-primary">$</span>
-        <span className="text-white">{sectionName}</span>
+        <span className="sr-only">{sectionName}</span>
         <span
+          ref={nameRef}
           aria-hidden="true"
-          className="animate-cursor-blink ml-0.5 inline-block h-[0.78em] w-[0.48em] translate-y-[0.06em] bg-primary"
-        />
+          className="relative inline-grid whitespace-pre align-baseline text-white"
+        >
+          <span className="invisible col-start-1 row-start-1">
+            {sectionName}
+          </span>
+          <span className="col-start-1 row-start-1">
+            {sectionName.slice(0, reduceMotion ? sectionName.length : typedCharacters)}
+            <span className="animate-cursor-blink ml-0.5 inline-block h-[0.78em] w-[0.48em] translate-y-[0.06em] bg-primary" />
+          </span>
+        </span>
       </h2>
     </motion.div>
   );

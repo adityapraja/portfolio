@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { SKILLS } from "@/lib/portfolio-data";
 import { getActiveThemePreset, THEME_EVENT_NAME } from "@/lib/theme-presets";
 import { TechIcon } from "../ui/TechIcons";
@@ -136,6 +137,7 @@ export function TechHalfGlobe({
 }: {
   onSelectSkill?: (skill: string) => void;
 }) {
+  const reduceMotion = useReducedMotion() ?? false;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -586,7 +588,16 @@ export function TechHalfGlobe({
                   : "border-[#27272A] bg-[#0A0A0C]/90 text-white hover:border-primary"
               }`}
             >
-              <TechIcon name={pt.name} className="h-[18px] w-[18px]" />
+              <motion.span
+                whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+                transition={
+                  reduceMotion
+                    ? { duration: 0 }
+                    : { type: "spring", stiffness: 500, damping: 28 }
+                }
+              >
+                <TechIcon name={pt.name} className="h-[18px] w-[18px]" />
+              </motion.span>
 
               {isHovered && (
                 <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap border border-primary bg-[#0A0A0C] px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-white uppercase">

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { motion, useReducedMotion, useScroll } from "motion/react";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
 import { SystemHero } from "../sections/SystemHero";
@@ -29,6 +30,8 @@ const TerminalModal = dynamic(
 const SECTION_IDS = ["hero", "projects", "skills", "stats", "experience", "contact"] as const;
 
 export function PortfolioShell() {
+  const reduceMotion = useReducedMotion() ?? false;
+  const { scrollYProgress } = useScroll();
   const [highlightedSkill, setHighlightedSkill] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<string>("hero");
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -207,6 +210,16 @@ export function PortfolioShell() {
 
   return (
     <div className="relative flex min-h-dvh flex-1 flex-col bg-[#0A0A0C] text-white">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-0.5"
+      >
+        <motion.div
+          className="h-full origin-left bg-primary"
+          style={{ scaleX: scrollYProgress }}
+        />
+      </div>
+
       {/* Continuous subtle scattered dot canvas spanning all sections */}
       <div
         aria-hidden="true"
@@ -230,7 +243,15 @@ export function PortfolioShell() {
         onOpenPalette={openPalette}
       />
 
-      <main className="relative z-10 flex flex-1 flex-col">
+      <motion.main
+        initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{
+          duration: reduceMotion ? 0 : 0.3,
+          ease: [0.22, 1, 0.36, 1],
+        }}
+        className="relative z-10 flex flex-1 flex-col"
+      >
         <SystemHero
           onSelectSkill={handleSelectSkill}
           onOpenTerminal={openTerminal}
@@ -243,7 +264,7 @@ export function PortfolioShell() {
         <StatsSection />
         <ExperienceSection />
         <ContactSection />
-      </main>
+      </motion.main>
 
       <div className="relative z-10">
         <Footer
@@ -268,6 +289,7 @@ export function PortfolioShell() {
         onNavigateSection={navigateToSection}
         onSelectSkill={handleSelectSkill}
       />
+
     </div>
   );
 }

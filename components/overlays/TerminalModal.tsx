@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   EXPERIENCE_ROLES,
   PROFILE,
@@ -124,6 +124,7 @@ function TerminalDialog({
   onNavigateSection?: (id: string) => void;
   onSelectSkill?: (skill: string) => void;
 }) {
+  const reduceMotion = useReducedMotion() ?? false;
   const [entries, setEntries] = useState<TerminalEntry[]>(() => [
     createWelcomeEntry(),
   ]);
@@ -539,10 +540,10 @@ function TerminalDialog({
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
+      initial={reduceMotion ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.16 }}
+      transition={{ duration: reduceMotion ? 0 : 0.3 }}
       onClick={onClose}
       className="fixed inset-0 z-[75] flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm sm:p-6"
     >
@@ -550,10 +551,13 @@ function TerminalDialog({
         role="dialog"
         aria-modal="true"
         aria-label="Interactive Portfolio TUI Terminal"
-        initial={{ opacity: 0, y: 14, scale: 0.99 }}
+        initial={reduceMotion ? false : { opacity: 0, y: 14, scale: 0.99 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 10, scale: 0.99 }}
-        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.99 }}
+        transition={{
+          duration: reduceMotion ? 0 : 0.3,
+          ease: [0.22, 1, 0.36, 1],
+        }}
         onClick={(e) => {
           e.stopPropagation();
           inputRef.current?.focus();
@@ -568,13 +572,19 @@ function TerminalDialog({
             </span>
             <span className="text-white">adityapraja@linux:~/portfolio</span>
           </div>
-          <button
+          <motion.button
             type="button"
             onClick={onClose}
+            whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+            transition={
+              reduceMotion
+                ? { duration: 0 }
+                : { type: "spring", stiffness: 500, damping: 28 }
+            }
             className="cursor-pointer border border-[#27272A] px-2.5 py-0.5 text-[10px] text-[#A1A1AA] transition-colors hover:border-primary hover:text-white"
           >
             EXIT [ESC]
-          </button>
+          </motion.button>
         </div>
 
         {/* TUI Status Bar + Quick Command Pills */}
@@ -583,7 +593,7 @@ function TerminalDialog({
             run:
           </span>
           {QUICK_COMMANDS.map((cmd) => (
-            <button
+            <motion.button
               key={cmd}
               type="button"
               onClick={(e) => {
@@ -591,10 +601,16 @@ function TerminalDialog({
                 void runCommand(cmd);
                 inputRef.current?.focus();
               }}
+              whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+              transition={
+                reduceMotion
+                  ? { duration: 0 }
+                  : { type: "spring", stiffness: 500, damping: 28 }
+              }
               className="cursor-pointer border border-[#27272A] bg-[#0A0A0C] px-2 py-0.5 font-semibold text-zinc-200 transition-colors hover:border-primary hover:text-primary"
             >
               {cmd}
-            </button>
+            </motion.button>
           ))}
         </div>
 

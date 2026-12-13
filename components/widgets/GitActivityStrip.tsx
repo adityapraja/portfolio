@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 
 interface CommitEntry {
   sha: string;
@@ -48,6 +48,7 @@ function formatRelativeDate(iso: string): string {
 }
 
 export function GitActivityStrip() {
+  const reduceMotion = useReducedMotion() ?? false;
   const [commits, setCommits] = useState<CommitEntry[]>(FALLBACK_LOGS);
   const [sourceMode, setSourceMode] = useState<"syncing" | "live" | "cached">("syncing");
 
@@ -108,10 +109,10 @@ export function GitActivityStrip() {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 14 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 14 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.2 }}
-      transition={{ duration: 0.4 }}
+      transition={{ duration: reduceMotion ? 0 : 0.4 }}
       className="mx-auto mt-8 max-w-5xl border border-[#27272A] bg-[#0A0A0C]"
     >
       {/* Top Bar: systemctl status + git log header */}

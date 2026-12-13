@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import type { ArchitectureEdge, ArchitectureNode } from "@/lib/portfolio-data";
 
 interface MeasuredEdge {
@@ -31,6 +32,7 @@ export function ProjectArchitectureDiagram({
   edges: ArchitectureEdge[];
   onSelectTech?: (tech: string) => void;
 }) {
+  const reduceMotion = useReducedMotion() ?? false;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const nodeRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const [measuredEdges, setMeasuredEdges] = useState<MeasuredEdge[]>([]);
@@ -181,7 +183,7 @@ export function ProjectArchitectureDiagram({
                   const isConnected = hoveredId === null || connectedNodes.has(node.id);
                   const isFocused = hoveredId === node.id;
                   return (
-                    <button
+                    <motion.button
                       key={node.id}
                       ref={setNodeRef(node.id)}
                       type="button"
@@ -190,6 +192,12 @@ export function ProjectArchitectureDiagram({
                       onFocus={() => setHoveredId(node.id)}
                       onBlur={() => setHoveredId(null)}
                       onClick={() => onSelectTech?.(node.tech)}
+                      whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+                      transition={
+                        reduceMotion
+                          ? { duration: 0 }
+                          : { type: "spring", stiffness: 500, damping: 28 }
+                      }
                       className={`cursor-pointer border px-3 py-2.5 text-left transition-all ${
                         isFocused
                           ? "border-primary bg-primary/15"
@@ -207,7 +215,7 @@ export function ProjectArchitectureDiagram({
                       <div className="mt-0.5 font-mono text-[10px] text-[#A1A1AA]">
                         {node.sub}
                       </div>
-                    </button>
+                    </motion.button>
                   );
                 })}
               </div>

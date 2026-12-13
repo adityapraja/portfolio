@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { FaLinkedin } from "react-icons/fa";
 import { SiGithub, SiLeetcode } from "react-icons/si";
 import { PROFILE } from "@/lib/portfolio-data";
@@ -22,6 +23,8 @@ export function Footer({
   onSelectSection?: (id: string) => void;
   onOpenPalette?: () => void;
 }) {
+  const reduceMotion = useReducedMotion() ?? false;
+
   const handleNavigate = (
     event: React.MouseEvent<HTMLAnchorElement>,
     id: string
@@ -107,15 +110,21 @@ export function Footer({
               © 2026 {PROFILE.name}
             </span>
             {onOpenPalette && (
-              <button
+              <motion.button
                 type="button"
                 onClick={onOpenPalette}
                 className="inline-flex min-h-11 cursor-pointer items-center transition-colors hover:text-white"
                 aria-label="Open command palette"
                 title="Open command palette (Ctrl+K)"
+                whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+                transition={
+                  reduceMotion
+                    ? { duration: 0 }
+                    : { type: "spring", stiffness: 500, damping: 28 }
+                }
               >
                 Ctrl+K
-              </button>
+              </motion.button>
             )}
             <a
               href="#hero"

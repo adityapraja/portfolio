@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { copyToClipboard } from "@/lib/clipboard";
 import { PROJECTS, type ProjectItem } from "@/lib/portfolio-data";
 import FolderFloat from "../ui/FolderFloat";
@@ -26,6 +26,7 @@ function CompactProjectCard({
 }) {
   const [hovered, setHovered] = useState(false);
   const spotRef = useRef<HTMLDivElement | null>(null);
+  const reduceMotion = useReducedMotion() ?? false;
   const visibleStack = project.stack.slice(0, 4);
   const extraCount = Math.max(0, project.stack.length - visibleStack.length);
 
@@ -41,24 +42,24 @@ function CompactProjectCard({
 
   return (
     <motion.article
-      initial={{ opacity: 0, y: 20 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.15 }}
       transition={{
-        duration: 0.45,
-        delay: index * 0.08,
+        duration: reduceMotion ? 0 : 0.45,
+        delay: reduceMotion ? 0 : index * 0.08,
         ease: [0.22, 1, 0.36, 1],
       }}
       onPointerEnter={() => setHovered(true)}
       onPointerMove={handlePointerMove}
       onPointerLeave={() => setHovered(false)}
-      className="group relative flex flex-col overflow-hidden border border-[#27272A] bg-[#0A0A0C] transition-colors hover:border-primary/60 sm:flex-row"
+      className="group relative flex flex-col overflow-hidden border border-[#27272A] bg-[#0A0A0C] sm:flex-row"
     >
       {/* Interactive cursor spotlight */}
       <div
         ref={spotRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+        className="pointer-events-none absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none"
         style={{
           opacity: hovered ? 1 : 0,
           background:
@@ -66,16 +67,41 @@ function CompactProjectCard({
         }}
       />
 
-      {/* Left Visual Strip: Raining Tech Asteroids onto Planet */}
-      <TechAsteroidRain stack={project.stack} active={hovered} />
+      {/* Left visual strip */}
+      <div className="relative aspect-[2/1] w-full shrink-0 overflow-hidden border-b border-[#27272A] sm:aspect-auto sm:w-36 sm:self-stretch sm:border-r sm:border-b-0">
+        <motion.div
+          className="absolute inset-0"
+          animate={{ scale: hovered && !reduceMotion ? 1.02 : 1 }}
+          transition={
+            reduceMotion
+              ? { duration: 0 }
+              : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }
+          }
+        >
+          <TechAsteroidRain stack={project.stack} active={hovered} />
+        </motion.div>
+        <motion.div
+          aria-hidden="true"
+          initial={false}
+          animate={{ opacity: hovered && !reduceMotion ? 1 : 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.2 }}
+          className="pointer-events-none absolute inset-0 z-20 border border-primary/70 shadow-[inset_0_0_18px_rgba(255,90,54,0.12)]"
+        />
+      </div>
 
       {/* Right Content & Footer */}
       <div className="relative z-10 flex flex-1 flex-col justify-between min-w-0">
         {/* Clickable Main Card Body */}
-        <button
+        <motion.button
           type="button"
           onClick={onOpen}
           aria-label={`Open ${project.name} details`}
+          whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+          transition={
+            reduceMotion
+              ? { duration: 0 }
+              : { type: "spring", stiffness: 500, damping: 28 }
+          }
           className="flex w-full flex-1 cursor-pointer flex-col gap-3 p-5 text-left"
         >
           <div className="flex w-full items-center justify-between gap-2 font-mono text-[11px] font-semibold">
@@ -109,7 +135,7 @@ function CompactProjectCard({
               </span>
             )}
           </div>
-        </button>
+        </motion.button>
 
         {/* Compact Action Footer */}
         <div className="flex items-center justify-between gap-2 border-t border-[#27272A] bg-white/[0.015] px-5 py-2.5 font-mono text-[11px] font-semibold">
@@ -151,6 +177,7 @@ function ProjectDetailModal({
 }) {
   const [copiedClone, setCopiedClone] = useState(false);
   const [activeTab, setActiveTab] = useState<"overview" | "architecture">("overview");
+  const reduceMotion = useReducedMotion() ?? false;
 
   const handleCopyClone = async () => {
     if (await copyToClipboard(`git clone ${project.repoUrl}.git`)) {
@@ -169,10 +196,10 @@ function ProjectDetailModal({
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
+      initial={reduceMotion ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.2 }}
+      transition={{ duration: reduceMotion ? 0 : 0.3 }}
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
     >
@@ -180,10 +207,13 @@ function ProjectDetailModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={`modal-title-${project.id}`}
-        initial={{ opacity: 0, y: 18, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 12, scale: 0.98 }}
-        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+        transition={{
+          duration: reduceMotion ? 0 : 0.3,
+          ease: [0.22, 1, 0.36, 1],
+        }}
         onClick={(e) => e.stopPropagation()}
         className="relative max-h-[88dvh] w-full max-w-3xl overflow-y-auto border border-[#27272A] bg-[#0A0A0C] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.85)] sm:p-8"
       >
@@ -206,14 +236,20 @@ function ProjectDetailModal({
             </p>
           </div>
 
-          <button
+          <motion.button
             type="button"
             onClick={onClose}
             aria-label="Close project details"
+            whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+            transition={
+              reduceMotion
+                ? { duration: 0 }
+                : { type: "spring", stiffness: 500, damping: 28 }
+            }
             className="cursor-pointer border border-[#27272A] px-3 py-1.5 font-mono text-xs font-semibold text-[#A1A1AA] transition-colors hover:border-primary hover:text-white"
           >
             CLOSE [ESC]
-          </button>
+          </motion.button>
         </div>
 
         {/* Modal Tabs */}
@@ -230,12 +266,18 @@ function ProjectDetailModal({
           ).map((tab) => {
             const selected = activeTab === tab.id;
             return (
-              <button
+              <motion.button
                 key={tab.id}
                 role="tab"
                 type="button"
                 aria-selected={selected}
                 onClick={() => setActiveTab(tab.id)}
+                whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+                transition={
+                  reduceMotion
+                    ? { duration: 0 }
+                    : { type: "spring", stiffness: 500, damping: 28 }
+                }
                 className={`cursor-pointer border border-b-0 px-4 py-2 transition-colors ${
                   selected
                     ? "border-[#27272A] border-t-primary bg-white/[0.025] text-white"
@@ -246,7 +288,7 @@ function ProjectDetailModal({
                   $
                 </span>{" "}
                 {tab.label}
-              </button>
+              </motion.button>
             );
           })}
         </div>
@@ -306,17 +348,23 @@ function ProjectDetailModal({
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {project.stack.map((tech) => (
-                    <button
+                    <motion.button
                       key={tech}
                       type="button"
                       onClick={() => {
                         onClose();
                         onSelectSkill?.(tech);
                       }}
+                      whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+                      transition={
+                        reduceMotion
+                          ? { duration: 0 }
+                          : { type: "spring", stiffness: 500, damping: 28 }
+                      }
                       className="cursor-pointer border border-[#27272A] bg-white/[0.02] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#A1A1AA] transition-colors hover:border-primary hover:bg-primary/15 hover:text-white"
                     >
                       {tech}
-                    </button>
+                    </motion.button>
                   ))}
                 </div>
               </div>
@@ -331,14 +379,20 @@ function ProjectDetailModal({
           </p>
 
           <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-semibold">
-            <button
+            <motion.button
               type="button"
               onClick={handleCopyClone}
+              whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+              transition={
+                reduceMotion
+                  ? { duration: 0 }
+                  : { type: "spring", stiffness: 500, damping: 28 }
+              }
               className="inline-flex cursor-pointer items-center gap-1.5 border border-[#27272A] bg-white/[0.02] px-3 py-2 text-[#A1A1AA] transition-colors hover:border-primary hover:text-white"
             >
               <span className="text-primary">$</span>
               <span>{copiedClone ? "copied clone cmd" : "git clone"}</span>
-            </button>
+            </motion.button>
             {project.liveUrl && (
               <a
                 href={project.liveUrl}
@@ -371,6 +425,7 @@ export function ProjectsSection({
 }: {
   onSelectSkill?: (skill: string) => void;
 }) {
+  const reduceMotion = useReducedMotion() ?? false;
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(
     null
   );
@@ -427,10 +482,13 @@ export function ProjectsSection({
       <AnimatePresence initial={false}>
         {folderOpen && (
           <motion.div
-            initial={{ opacity: 0, y: 18 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 12 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+            transition={{
+              duration: reduceMotion ? 0 : 0.35,
+              ease: [0.22, 1, 0.36, 1],
+            }}
             className="pt-4"
           >
             <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-2">

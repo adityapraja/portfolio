@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { FaLinkedin } from "react-icons/fa";
 import { MdMailOutline } from "react-icons/md";
 import { SiGithub, SiLeetcode } from "react-icons/si";
@@ -19,6 +19,7 @@ export function SystemHero({
 }) {
   const glowRef = useRef<HTMLDivElement | null>(null);
   const [scrambleColor, setScrambleColor] = useState("#FF5A36");
+  const reduceMotion = useReducedMotion() ?? false;
 
   useEffect(() => {
     const sync = () => setScrambleColor(getActiveThemePreset().primary);
@@ -58,9 +59,12 @@ export function SystemHero({
       <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-end">
         {/* Minimal 3D Globe softly fading behind the hero name */}
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          transition={{
+            duration: reduceMotion ? 0 : 0.55,
+            ease: [0.22, 1, 0.36, 1],
+          }}
           className="relative z-10 -mb-16 flex w-full items-center justify-center sm:-mb-24"
         >
           <TechHalfGlobe onSelectSkill={onSelectSkill} />
@@ -70,36 +74,58 @@ export function SystemHero({
         <div className="relative z-20 flex w-full max-w-5xl flex-col items-center text-center">
           {/* Hero Headline (<DecryptedText />) */}
           <h1 className="text-center font-display text-[clamp(2.65rem,8vw,5.4rem)] leading-[1.02] font-bold tracking-tight text-white">
-            <DecryptedText
-              text="ADITYA PRAJAPATI"
-              animateOn="inViewHover"
-              effect="scramble"
-              sequential={true}
-              revealDirection="start"
-              speed={50}
-              maxIterations={10}
-              hoverRadius={100}
-              scrambleColor={scrambleColor}
-              loop={false}
-              useOriginalCharsOnly={false}
-              characters="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!@#$%^&*()_+"
-            />
+            <span className="block overflow-hidden">
+              <motion.span
+                initial={reduceMotion ? false : { y: "100%" }}
+                animate={{ y: 0 }}
+                transition={{
+                  duration: reduceMotion ? 0 : 0.55,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                className="block"
+              >
+                <DecryptedText
+                  text="ADITYA PRAJAPATI"
+                  animateOn="inViewHover"
+                  effect="scramble"
+                  sequential={true}
+                  revealDirection="start"
+                  speed={50}
+                  maxIterations={10}
+                  hoverRadius={100}
+                  scrambleColor={scrambleColor}
+                  loop={false}
+                  useOriginalCharsOnly={false}
+                  characters="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!@#$%^&*()_+"
+                />
+              </motion.span>
+            </span>
           </h1>
 
-          <motion.p
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-4 max-w-3xl text-base leading-[1.6] text-[#A1A1AA] sm:text-lg"
-          >
-            {PROFILE.summary}
-          </motion.p>
+          <div className="mt-4 max-w-3xl overflow-hidden">
+            <motion.p
+              initial={reduceMotion ? false : { y: "100%" }}
+              animate={{ y: 0 }}
+              transition={{
+                duration: reduceMotion ? 0 : 0.55,
+                delay: reduceMotion ? 0 : 0.08,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+              className="text-base leading-[1.6] text-[#A1A1AA] sm:text-lg"
+            >
+              {PROFILE.summary}
+            </motion.p>
+          </div>
 
           {/* Social & Email Icon Links */}
           <motion.div
-            initial={{ opacity: 0, y: 14 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            transition={{
+              duration: reduceMotion ? 0 : 0.5,
+              delay: reduceMotion ? 0 : 0.24,
+              ease: [0.22, 1, 0.36, 1],
+            }}
             className="mt-6 flex items-center justify-center gap-3"
           >
             <a
@@ -108,7 +134,7 @@ export function SystemHero({
               rel="noopener noreferrer"
               aria-label="GitHub"
               title="GitHub — adityapraja"
-              className="flex h-12 w-12 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary"
+              className="flex h-12 w-12 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary motion-reduce:transform-none motion-reduce:transition-none"
             >
               <SiGithub className="h-5 w-5" aria-hidden="true" />
             </a>
@@ -119,7 +145,7 @@ export function SystemHero({
               rel="noopener noreferrer"
               aria-label="LinkedIn"
               title="LinkedIn — adityaprajapati13"
-              className="flex h-12 w-12 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary"
+              className="flex h-12 w-12 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary motion-reduce:transform-none motion-reduce:transition-none"
             >
               <FaLinkedin className="h-5 w-5" aria-hidden="true" />
             </a>
@@ -130,7 +156,7 @@ export function SystemHero({
               rel="noopener noreferrer"
               aria-label="LeetCode"
               title="LeetCode — adityapraja"
-              className="flex h-12 w-12 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary"
+              className="flex h-12 w-12 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary motion-reduce:transform-none motion-reduce:transition-none"
             >
               <SiLeetcode className="h-5 w-5" aria-hidden="true" />
             </a>
@@ -139,24 +165,30 @@ export function SystemHero({
               href={`mailto:${PROFILE.email}`}
               aria-label={`Email ${PROFILE.email}`}
               title={PROFILE.email}
-              className="flex h-12 w-12 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary"
+              className="flex h-12 w-12 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary motion-reduce:transform-none motion-reduce:transition-none"
             >
               <MdMailOutline className="h-5 w-5" aria-hidden="true" />
             </a>
 
             {onOpenTerminal && (
-              <button
+              <motion.button
                 type="button"
                 onClick={onOpenTerminal}
                 aria-label="Open interactive TUI terminal"
                 title="Open Interactive Terminal (` or click)"
-                className="group inline-flex h-12 cursor-pointer items-center gap-2 border border-primary/65 bg-primary/12 px-4 font-mono text-xs font-bold tracking-wider text-white uppercase transition-all hover:-translate-y-0.5 hover:border-primary hover:bg-primary hover:text-[#0A0A0C]"
+                whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+                transition={
+                  reduceMotion
+                    ? { duration: 0 }
+                    : { type: "spring", stiffness: 500, damping: 28 }
+                }
+                className="group inline-flex h-12 cursor-pointer items-center gap-2 border border-primary/65 bg-primary/12 px-4 font-mono text-xs font-bold tracking-wider text-white uppercase transition-all hover:-translate-y-0.5 hover:border-primary hover:bg-primary hover:text-[#0A0A0C] motion-reduce:transform-none motion-reduce:transition-none"
               >
                 <span className="text-primary transition-colors group-hover:text-[#0A0A0C]">
                   &gt;_
                 </span>
                 <span>Terminal</span>
-              </button>
+              </motion.button>
             )}
           </motion.div>
         </div>

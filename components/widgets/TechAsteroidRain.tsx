@@ -327,7 +327,7 @@ export function TechAsteroidRain({
     <div
       ref={containerRef}
       aria-hidden="true"
-      className="relative h-36 w-full overflow-hidden border-b border-[#27272A] bg-[#070709] sm:h-auto sm:w-36 sm:shrink-0 sm:border-r sm:border-b-0"
+      className="relative h-full w-full overflow-hidden bg-[#070709]"
     >
       <canvas ref={canvasRef} className="block h-full w-full" />
 

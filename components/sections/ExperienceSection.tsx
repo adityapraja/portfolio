@@ -1,12 +1,14 @@
 "use client";
 
 import React from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { EXPERIENCE_ROLES } from "@/lib/portfolio-data";
 import { SectionHeader } from "../ui/SectionHeader";
 import { FastfetchCard } from "../widgets/FastfetchCard";
 
 export function ExperienceSection() {
+  const reduceMotion = useReducedMotion() ?? false;
+
   return (
     <section
       id="experience"
@@ -21,11 +23,14 @@ export function ExperienceSection() {
           {EXPERIENCE_ROLES.map((item, idx) => (
             <motion.article
               key={item.id}
-              initial={{ opacity: 0, x: 16 }}
+              initial={reduceMotion ? false : { opacity: 0, x: 16 }}
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.42, delay: idx * 0.08 }}
-              whileHover={{ x: 4 }}
+              transition={{
+                duration: reduceMotion ? 0 : 0.42,
+                delay: reduceMotion ? 0 : idx * 0.08,
+              }}
+              whileHover={reduceMotion ? undefined : { x: 4 }}
               className={`relative flex flex-col gap-3 border bg-[#0A0A0C] p-5 transition-colors ${
                 item.highlight
                   ? "border-primary/55 hover:border-primary"

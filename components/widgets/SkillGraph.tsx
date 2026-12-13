@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { PROFILE, PROJECTS, SKILLS, type SkillProof } from "@/lib/portfolio-data";
 import { TechIcon } from "../ui/TechIcons";
 
@@ -91,6 +91,7 @@ export function SkillGraph({
   highlightedSkill: string | null;
   onClearHighlight: () => void;
 }) {
+  const reduceMotion = useReducedMotion() ?? false;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const nodeRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const [edges, setEdges] = useState<EdgePath[]>([]);
@@ -364,10 +365,10 @@ export function SkillGraph({
                     return (
                       <motion.g
                         key={edge.id}
-                        initial={{ opacity: 0 }}
+                        initial={reduceMotion ? false : { opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        transition={{ duration: 0.2 }}
+                        transition={{ duration: reduceMotion ? 0 : 0.2 }}
                       >
                         <motion.path
                           d={edge.d}
@@ -375,9 +376,13 @@ export function SkillGraph({
                           stroke={color}
                           strokeWidth={1.75}
                           strokeOpacity={0.9}
-                          initial={{ pathLength: 0 }}
+                          style={{ filter: `drop-shadow(0 0 3px ${color})` }}
+                          initial={reduceMotion ? false : { pathLength: 0 }}
                           animate={{ pathLength: 1 }}
-                          transition={{ duration: 0.32, ease: "easeOut" }}
+                          transition={{
+                            duration: reduceMotion ? 0 : 0.32,
+                            ease: "easeOut",
+                          }}
                         />
                         <path
                           d={edge.d}
@@ -423,7 +428,7 @@ export function SkillGraph({
                 const dimmed = Boolean(activeNode) && !isSelected;
 
                 return (
-                  <button
+                  <motion.button
                     key={dom.id}
                     ref={setNodeRef(`domain:${dom.id}`)}
                     type="button"
@@ -433,6 +438,12 @@ export function SkillGraph({
                     onMouseLeave={() => setHovered(null)}
                     onClick={() =>
                       handleTogglePin({ kind: "domain", id: dom.id })
+                    }
+                    whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+                    transition={
+                      reduceMotion
+                        ? { duration: 0 }
+                        : { type: "spring", stiffness: 500, damping: 28 }
                     }
                     className={`flex cursor-pointer items-center justify-between border px-3.5 py-3 text-left font-mono text-xs font-semibold transition-all ${
                       isFocus
@@ -453,7 +464,7 @@ export function SkillGraph({
                         isSelected ? "bg-primary" : "bg-[#27272A]"
                       }`}
                     />
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
@@ -470,7 +481,7 @@ export function SkillGraph({
                 const dimmed = Boolean(activeNode) && !isSelected;
 
                 return (
-                  <button
+                  <motion.button
                     key={skill.name}
                     ref={setNodeRef(`skill:${skill.name}`)}
                     type="button"
@@ -480,6 +491,12 @@ export function SkillGraph({
                     onMouseLeave={() => setHovered(null)}
                     onClick={() =>
                       handleTogglePin({ kind: "skill", id: skill.name })
+                    }
+                    whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+                    transition={
+                      reduceMotion
+                        ? { duration: 0 }
+                        : { type: "spring", stiffness: 500, damping: 28 }
                     }
                     className={`flex cursor-pointer items-center justify-between border px-3 py-1.5 font-mono text-xs font-semibold transition-all ${
                       isFocus
@@ -506,7 +523,7 @@ export function SkillGraph({
                     >
                       {skill.projects.length}x
                     </span>
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
@@ -523,7 +540,7 @@ export function SkillGraph({
                 const dimmed = Boolean(activeNode) && !isSelected;
 
                 return (
-                  <button
+                  <motion.button
                     key={proj.id}
                     ref={setNodeRef(`project:${proj.id}`)}
                     type="button"
@@ -533,6 +550,12 @@ export function SkillGraph({
                     onMouseLeave={() => setHovered(null)}
                     onClick={() =>
                       handleTogglePin({ kind: "project", id: proj.id })
+                    }
+                    whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+                    transition={
+                      reduceMotion
+                        ? { duration: 0 }
+                        : { type: "spring", stiffness: 500, damping: 28 }
                     }
                     className={`flex cursor-pointer flex-col gap-1 border px-3.5 py-2.5 text-left transition-all ${
                       isFocus
@@ -558,7 +581,7 @@ export function SkillGraph({
                     <div className="font-mono text-[10px] text-[#A1A1AA]">
                       {proj.subtitle}
                     </div>
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
@@ -599,16 +622,22 @@ export function SkillGraph({
               </a>
             ))}
             {(pinned || externalPin) && (
-              <button
+              <motion.button
                 type="button"
                 onClick={() => {
                   setPinned(null);
                   onClearHighlight();
                 }}
+                whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+                transition={
+                  reduceMotion
+                    ? { duration: 0 }
+                    : { type: "spring", stiffness: 500, damping: 28 }
+                }
                 className="cursor-pointer border border-[#27272A] px-2.5 py-1.5 text-[#A1A1AA] transition-colors hover:border-accent hover:text-white"
               >
                 Clear
-              </button>
+              </motion.button>
             )}
           </div>
         </div>
