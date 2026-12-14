@@ -45,7 +45,7 @@ export function SystemHero({
       id="hero"
       aria-label="Hero"
       onPointerMove={handlePointerMove}
-      className="relative flex min-h-[82dvh] w-full flex-col justify-center overflow-hidden bg-transparent px-4 pt-24 pb-8 text-white sm:min-h-dvh sm:justify-end sm:px-8 sm:pt-20 sm:pb-14"
+      className="relative flex min-h-[82dvh] w-full flex-col justify-center overflow-hidden bg-transparent px-4 pt-24 pb-6 text-white sm:min-h-dvh sm:justify-end sm:px-8 sm:pt-20 sm:pb-10"
     >
       {/* Interactive pointer-reactive radial aura */}
       <div

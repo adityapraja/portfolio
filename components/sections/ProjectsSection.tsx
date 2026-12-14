@@ -468,7 +468,7 @@ export function ProjectsSection({
     <section
       id="projects"
       aria-labelledby="projects-heading"
-      className="relative mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-20 sm:px-8"
+      className="relative mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-12 sm:px-8 sm:py-14"
     >
       <SectionHeader
         id="projects-heading"

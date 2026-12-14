@@ -26,7 +26,11 @@ export function Navbar({
     <>
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 z-[45] h-20 bg-gradient-to-b from-[#0A0A0C]/90 via-[#0A0A0C]/45 to-transparent sm:h-24"
+        className="pointer-events-none fixed inset-x-0 top-0 z-[45] h-20 bg-gradient-to-b from-[#0A0A0C]/95 via-[#0A0A0C]/65 to-transparent backdrop-blur-md sm:h-24"
+        style={{
+          maskImage: "linear-gradient(to bottom, black 52%, transparent 100%)",
+          WebkitMaskImage: "linear-gradient(to bottom, black 52%, transparent 100%)",
+        }}
       />
       <nav
         aria-label="Section navigation"

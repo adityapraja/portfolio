@@ -309,7 +309,7 @@ export function StatsSection() {
       ref={sectionRef}
       id="stats"
       aria-labelledby="stats-heading"
-      className="relative mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-20 sm:px-8"
+      className="relative mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-12 sm:px-8 sm:py-14"
     >
       <SectionHeader id="stats-heading" sectionName="stats" />
 

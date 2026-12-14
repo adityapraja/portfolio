@@ -75,9 +75,8 @@ function buildFlightArcs(points: GlobePoint[]): FlightArc[] {
         py = k1 * a.y + k2 * b.y;
         pz = k1 * a.z + k2 * b.z;
       }
-      // Lift flight arc smoothly above the sphere surface
-      const alt = 1 + 0.16 * Math.sin(Math.PI * t);
-      samples.push({ x: px * alt, y: py * alt, z: pz * alt });
+      // Keep great-circle route curve flush on the globe surface
+      samples.push({ x: px, y: py, z: pz });
     }
 
     arcs.push({
@@ -157,9 +156,19 @@ export function TechHalfGlobe({
   const catActorRef = useRef<SVGGElement | null>(null);
   const catHeadRef = useRef<SVGGElement | null>(null);
   const catEyesRef = useRef<SVGGElement | null>(null);
+  const catNormalEyesRef = useRef<SVGGElement | null>(null);
+  const catHappyEyesRef = useRef<SVGGElement | null>(null);
+  const catSleepEyesRef = useRef<SVGGElement | null>(null);
+  const catSleepZGroupRef = useRef<SVGGElement | null>(null);
+  const catSleepZRefs = useRef<Array<SVGTextElement | null>>([]);
+  const catEarLeftRef = useRef<SVGGElement | null>(null);
   const catEarRightRef = useRef<SVGGElement | null>(null);
+  const catHitBtnRef = useRef<HTMLButtonElement | null>(null);
+  const handleCatPokeRef = useRef<() => void>(() => {});
   const catTailRef = useRef<SVGGElement | null>(null);
   const catBatPawRef = useRef<SVGGElement | null>(null);
+  const catBatArmFillRef = useRef<SVGPathElement | null>(null);
+  const catBatArmStrokeRef = useRef<SVGPathElement | null>(null);
   const catRestPawRef = useRef<SVGGElement | null>(null);
   const catSwipeGroupRef = useRef<SVGGElement | null>(null);
   const catSlashTopRef = useRef<SVGPathElement | null>(null);
@@ -201,6 +210,11 @@ export function TechHalfGlobe({
     let catSpinBoost = 0;
     let lastBatIdx = -1;
     const mountTimeSec = performance.now() / 1000;
+    let catHappyUntilSec = 0;
+    let catZoomiesStartSec = -1;
+    let lastZoomieBat = -1;
+    let lastActivitySec = mountTimeSec;
+    const pokeTimes: number[] = [];
     let themeColors = getActiveThemePreset();
     const pointer = { active: false, nx: 0, ny: 0, sx: 0, sy: 0 };
     let targetBlast = 0;
@@ -247,6 +261,13 @@ export function TechHalfGlobe({
         layer.style.width = svgW;
         layer.style.height = svgH;
       }
+
+      if (catHitBtnRef.current) {
+        catHitBtnRef.current.style.left = `${(cx - 0.26 * radius).toFixed(1)}px`;
+        catHitBtnRef.current.style.top = `${(cy - 1.45 * radius).toFixed(1)}px`;
+        catHitBtnRef.current.style.width = `${(0.76 * radius).toFixed(1)}px`;
+        catHitBtnRef.current.style.height = `${(0.47 * radius).toFixed(1)}px`;
+      }
     };
 
     const verticalFade = (sy: number) => {
@@ -280,7 +301,7 @@ export function TechHalfGlobe({
         const y2 = cy - Math.sin(a2) * radius;
         const fade = verticalFade((y1 + y2) * 0.5);
         if (fade <= 0.01) continue;
-        ctx.strokeStyle = `rgba(255, 255, 255, ${(0.34 * fade).toFixed(3)})`;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${(0.48 * fade).toFixed(3)})`;
         ctx.lineWidth = 1.75;
         ctx.beginPath();
         ctx.moveTo(x1, y1);
@@ -592,9 +613,39 @@ export function TechHalfGlobe({
       let swipeCoords: [number, number, number, number, number, number] = [
         0.42, -0.89, 0.04, -1.04, -0.34, -0.89,
       ];
-      let earTwitch = 0;
+      let earLeftDeg = 0;
+      let earRightDeg = 0;
       let eyeFocusX = 0;
       let eyeFocusY = 0;
+
+      const ZOOMIE_SWIPE_DUR = 0.52;
+      const zoomiesElapsed =
+        catZoomiesStartSec > 0 ? nowSeconds - catZoomiesStartSec : -1;
+      const inZoomies =
+        !reducedMotion &&
+        b <= 0.004 &&
+        zoomiesElapsed >= 0 &&
+        zoomiesElapsed < ZOOMIE_SWIPE_DUR * 3;
+      if (catZoomiesStartSec > 0 && zoomiesElapsed >= ZOOMIE_SWIPE_DUR * 3) {
+        catZoomiesStartSec = -1;
+      }
+
+      const happyRemaining = catHappyUntilSec - nowSeconds;
+      const happyEase =
+        !reducedMotion && happyRemaining > 0 && b <= 0.004
+          ? Math.min(1, happyRemaining / 0.28)
+          : 0;
+
+      const idleSeconds = nowSeconds - lastActivitySec;
+      const sleepEase =
+        !reducedMotion &&
+        b <= 0.004 &&
+        age >= 1.2 &&
+        !inZoomies &&
+        happyEase <= 0.01 &&
+        idleSeconds >= 40
+          ? Math.min(1, (idleSeconds - 40) / 1.2)
+          : 0;
 
       if (!reducedMotion && b > 0.004) {
         // Scroll strike: paw aims directly at the Docker icon and bats it off as an asteroid
@@ -658,6 +709,44 @@ export function TechHalfGlobe({
           asteroidNorm.x - 0.14,
           asteroidNorm.y + 0.07,
         ];
+      } else if (inZoomies) {
+        // Playful triple paw spin ("zoomies") triggered by 3-5 fast clicks
+        const zIdx = Math.floor(zoomiesElapsed / ZOOMIE_SWIPE_DUR);
+        const zp = (zoomiesElapsed % ZOOMIE_SWIPE_DUR) / ZOOMIE_SWIPE_DUR;
+
+        if (zp < 0.24) {
+          const t = zp / 0.24;
+          const e = t * t * (3 - 2 * t);
+          batX = 0.1 * e;
+          batY = -0.15 * e;
+          batRot = -28 * e;
+        } else if (zp < 0.66) {
+          const t = (zp - 0.24) / 0.42;
+          const e = 1 - Math.pow(1 - t, 2.5);
+          batX = 0.1 - 0.8 * e;
+          batY = -0.15 + 0.11 * Math.sin(Math.PI * t);
+          batRot = -28 + 60 * e;
+          swipeOpacity = Math.sin(Math.PI * Math.min(1, t * 1.15)) * 0.95;
+
+          if (zp >= 0.32 && lastZoomieBat !== zIdx) {
+            lastZoomieBat = zIdx;
+            catSpinBoost += 3.05;
+          }
+        } else {
+          const t = (zp - 0.66) / 0.34;
+          const e = 1 - Math.pow(1 - t, 2.6);
+          batX = -0.7 * (1 - e);
+          batY = 0;
+          batRot = 32 * (1 - e);
+          swipeOpacity = Math.max(0, (1 - t * 2.2) * 0.5);
+        }
+
+        headLeanY = -0.015;
+        headTilt = Math.sin(zoomiesElapsed * 18) * 6;
+      } else if (sleepEase > 0.01) {
+        // Calm resting sleep pose after ~40s of cursor/user inactivity
+        headLeanY = 0.042 * sleepEase;
+        headTilt = 4.5 * sleepEase;
       } else if (!reducedMotion && age >= 1.15) {
         const elapsed = age - 1.15;
         const cycleLen = 5.2;
@@ -698,12 +787,64 @@ export function TechHalfGlobe({
           headTilt = -9 * (1 - e);
           swipeOpacity = Math.max(0, (1 - t * 2.2) * 0.45);
         } else if (c > 2.9 && c < 3.22) {
-          earTwitch = Math.sin(((c - 2.9) / 0.32) * Math.PI) * 14;
+          earRightDeg = Math.sin(((c - 2.9) / 0.32) * Math.PI) * 14;
         }
       }
 
-      const tailSway = reducedMotion ? 0 : Math.sin(nowSeconds * 2.05) * 9;
-      const breath = reducedMotion ? 0 : Math.sin(nowSeconds * 1.6);
+      if (happyEase > 0.01) {
+        earLeftDeg += Math.sin(nowSeconds * 28) * 15 * happyEase;
+        earRightDeg += -Math.sin(nowSeconds * 28 + 0.5) * 15 * happyEase;
+        headLeanY -= 0.014 * happyEase;
+      }
+
+      const sleepEyeOpacity = sleepEase;
+      const happyEyeOpacity = sleepEyeOpacity > 0.05 ? 0 : happyEase;
+      const normalEyeOpacity = Math.max(0, 1 - sleepEyeOpacity - happyEyeOpacity);
+
+      if (catNormalEyesRef.current) {
+        catNormalEyesRef.current.style.opacity = normalEyeOpacity.toFixed(3);
+      }
+      if (catHappyEyesRef.current) {
+        catHappyEyesRef.current.style.opacity = happyEyeOpacity.toFixed(3);
+      }
+      if (catSleepEyesRef.current) {
+        catSleepEyesRef.current.style.opacity = sleepEyeOpacity.toFixed(3);
+      }
+
+      if (catSleepZGroupRef.current) {
+        catSleepZGroupRef.current.style.opacity = sleepEase.toFixed(3);
+        if (sleepEase > 0.02) {
+          for (let i = 0; i < 3; i++) {
+            const zEl = catSleepZRefs.current[i];
+            if (!zEl) continue;
+            const p = (nowSeconds * 0.36 + i * 0.333) % 1;
+            const zx =
+              arriveX + 0.36 + p * 0.14 + Math.sin(p * Math.PI * 2) * 0.022;
+            const zy = arriveY - 1.24 - p * 0.24;
+            const zAlpha =
+              p < 0.2
+                ? p / 0.2
+                : p > 0.7
+                  ? Math.max(0, (1 - p) / 0.3)
+                  : 1;
+            zEl.setAttribute(
+              "transform",
+              `translate(${zx.toFixed(3)} ${zy.toFixed(3)})`
+            );
+            zEl.style.opacity = (zAlpha * sleepEase).toFixed(3);
+          }
+        }
+      }
+
+      const tailSway = reducedMotion
+        ? 0
+        : sleepEase > 0.05
+          ? Math.sin(nowSeconds * 1.1) * 3
+          : Math.sin(nowSeconds * (happyEase > 0.1 || inZoomies ? 4.4 : 2.05)) *
+            (happyEase > 0.1 || inZoomies ? 14 : 9);
+      const breath = reducedMotion
+        ? 0
+        : Math.sin(nowSeconds * (sleepEase > 0.05 ? 1.1 : 1.6));
 
       if (catBackRef.current) {
         catBackRef.current.style.opacity = (0.58 * enterEase).toFixed(3);
@@ -727,9 +868,14 @@ export function TechHalfGlobe({
         `translate(${(px * 0.018 + eyeFocusX + headLeanX * 0.25).toFixed(4)} ${(py * 0.014 + eyeFocusY + 0.006).toFixed(4)})`
       );
 
+      catEarLeftRef.current?.setAttribute(
+        "transform",
+        `rotate(${earLeftDeg.toFixed(2)} -0.075 -1.245)`
+      );
+
       catEarRightRef.current?.setAttribute(
         "transform",
-        `rotate(${earTwitch.toFixed(2)} 0.315 -1.245)`
+        `rotate(${earRightDeg.toFixed(2)} 0.315 -1.245)`
       );
 
       catTailRef.current?.setAttribute(
@@ -737,15 +883,59 @@ export function TechHalfGlobe({
         `rotate(${(tailSway + px * 4).toFixed(2)} 0.74 -0.68)`
       );
 
+      const pawRestTx = arriveX + px * 0.015;
+      const pawRestTy = arriveY + breath * 0.01;
       catRestPawRef.current?.setAttribute(
         "transform",
-        `translate(${(arriveX + px * 0.015).toFixed(4)} ${(arriveY + breath * 0.01).toFixed(4)})`
+        `translate(${pawRestTx.toFixed(4)} ${pawRestTy.toFixed(4)})`
       );
 
+      const pawBatTx = arriveX + batX + px * 0.015;
+      const pawBatTy = arriveY + batY + breath * 0.012;
       catBatPawRef.current?.setAttribute(
         "transform",
-        `translate(${(arriveX + batX + px * 0.015).toFixed(4)} ${(arriveY + batY + breath * 0.012).toFixed(4)}) rotate(${batRot.toFixed(2)} 0.38 -0.88)`
+        `translate(${pawBatTx.toFixed(4)} ${pawBatTy.toFixed(4)}) rotate(${batRot.toFixed(2)} 0.38 -0.88)`
       );
+
+      // Keep the batting paw joined smoothly to the cat's right shoulder via an articulated arm
+      if (catBatArmFillRef.current && catBatArmStrokeRef.current) {
+        const sIx = arriveX + px * 0.015 + 0.36;
+        const sIy = arriveY + breath * 0.008 - 0.942;
+        const sOx = arriveX + px * 0.015 + 0.49;
+        const sOy = arriveY + breath * 0.008 - 0.885;
+
+        const rad = (batRot * Math.PI) / 180;
+        const cosR = Math.cos(rad);
+        const sinR = Math.sin(rad);
+        const pivotX = 0.38;
+        const pivotY = -0.88;
+
+        const mapWrist = (lx: number, ly: number): [number, number] => {
+          const rx = lx - pivotX;
+          const ry = ly - pivotY;
+          return [
+            pawBatTx + pivotX + rx * cosR - ry * sinR,
+            pawBatTy + pivotY + rx * sinR + ry * cosR,
+          ];
+        };
+
+        const [wIx, wIy] = mapWrist(0.29, -0.905);
+        const [wOx, wOy] = mapWrist(0.48, -0.905);
+
+        const eIx = (sIx + wIx) * 0.5 + 0.018;
+        const eIy = (sIy + wIy) * 0.5 - 0.018;
+        const eOx = (sOx + wOx) * 0.5 + 0.04;
+        const eOy = (sOy + wOy) * 0.5 - 0.02;
+
+        catBatArmFillRef.current.setAttribute(
+          "d",
+          `M ${sIx.toFixed(3)} ${sIy.toFixed(3)} L ${sOx.toFixed(3)} ${sOy.toFixed(3)} L ${eOx.toFixed(3)} ${eOy.toFixed(3)} L ${wOx.toFixed(3)} ${wOy.toFixed(3)} L ${wIx.toFixed(3)} ${wIy.toFixed(3)} L ${eIx.toFixed(3)} ${eIy.toFixed(3)} Z`
+        );
+        catBatArmStrokeRef.current.setAttribute(
+          "d",
+          `M ${sOx.toFixed(3)} ${sOy.toFixed(3)} L ${eOx.toFixed(3)} ${eOy.toFixed(3)} L ${wOx.toFixed(3)} ${wOy.toFixed(3)} M ${wIx.toFixed(3)} ${wIy.toFixed(3)} L ${eIx.toFixed(3)} ${eIy.toFixed(3)} L ${sIx.toFixed(3)} ${sIy.toFixed(3)}`
+        );
+      }
 
       if (catSwipeGroupRef.current) {
         catSwipeGroupRef.current.style.opacity = swipeOpacity.toFixed(3);
@@ -841,7 +1031,32 @@ export function TechHalfGlobe({
     );
     visibilityObserver.observe(container);
 
+    const markActive = () => {
+      lastActivitySec = performance.now() / 1000;
+    };
+
+    handleCatPokeRef.current = () => {
+      const nowSec = performance.now() / 1000;
+      lastActivitySec = nowSec;
+      catHappyUntilSec = Math.max(catHappyUntilSec, nowSec + 1.45);
+      catSpinBoost += 2.6;
+
+      while (pokeTimes.length > 0 && nowSec - pokeTimes[0] > 1.6) {
+        pokeTimes.shift();
+      }
+      pokeTimes.push(nowSec);
+      if (pokeTimes.length >= 3) {
+        pokeTimes.length = 0;
+        catZoomiesStartSec = nowSec;
+        lastZoomieBat = -1;
+        catHappyUntilSec = Math.max(catHappyUntilSec, nowSec + 1.75);
+      }
+
+      if (!rafId) startLoop();
+    };
+
     const onScroll = () => {
+      markActive();
       syncScrollTarget();
       if (!rafId) startLoop();
     };
@@ -852,6 +1067,10 @@ export function TechHalfGlobe({
       themeColors = getActiveThemePreset();
     };
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pointermove", markActive, { passive: true });
+    window.addEventListener("pointerdown", markActive, { passive: true });
+    window.addEventListener("keydown", markActive, { passive: true });
+    window.addEventListener("touchstart", markActive, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener(THEME_EVENT_NAME, onThemeChange);
 
@@ -885,6 +1104,10 @@ export function TechHalfGlobe({
       observer.disconnect();
       visibilityObserver.disconnect();
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pointermove", markActive);
+      window.removeEventListener("pointerdown", markActive);
+      window.removeEventListener("keydown", markActive);
+      window.removeEventListener("touchstart", markActive);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener(THEME_EVENT_NAME, onThemeChange);
       container.removeEventListener("pointermove", onPointerMove);
@@ -939,16 +1162,38 @@ export function TechHalfGlobe({
                 />
               </g>
 
+              {/* Subtle geometric shoulders connecting neck behind rim to front arms */}
+              <polygon
+                points="-0.22,-1.04 -0.32,-0.95 -0.29,-0.88 -0.14,-0.90"
+                fill="#0A0A0D"
+              />
+              <path
+                d="M -0.22 -1.04 L -0.32 -0.95 L -0.30 -0.89"
+                stroke="rgba(255,255,255,0.46)"
+                strokeWidth="0.01"
+                strokeLinejoin="miter"
+              />
+              <polygon
+                points="0.44,-1.02 0.54,-0.93 0.49,-0.84 0.36,-0.88"
+                fill="#0A0A0D"
+              />
+              <path
+                d="M 0.44 -1.02 L 0.54 -0.93 L 0.51 -0.85"
+                stroke="rgba(255,255,255,0.46)"
+                strokeWidth="0.01"
+                strokeLinejoin="miter"
+              />
+
               {/* Low-poly Origami Cat Head peeking above the globe */}
               <g ref={catHeadRef}>
                 {/* Unified seamless head fill (no overlapping border across face) */}
                 <polygon
-                  points="-0.16,-0.88 -0.25,-1.08 -0.17,-1.22 -0.20,-1.44 0.02,-1.27 0.22,-1.27 0.41,-1.22 0.49,-1.08 0.40,-0.88"
+                  points="-0.16,-0.88 -0.25,-1.08 -0.17,-1.22 0.02,-1.27 0.22,-1.27 0.41,-1.22 0.49,-1.08 0.40,-0.88"
                   fill="#0A0A0D"
                 />
-                {/* Outer head contour strokes (left cheek/ear, top brow, right cheek) */}
+                {/* Outer head contour strokes (left cheek, top brow, right cheek) */}
                 <path
-                  d="M -0.16 -0.88 L -0.25 -1.08 L -0.17 -1.22 L -0.20 -1.44 L 0.02 -1.27 L 0.22 -1.27 M 0.41 -1.22 L 0.49 -1.08 L 0.40 -0.88"
+                  d="M -0.16 -0.88 L -0.25 -1.08 L -0.17 -1.22 M 0.02 -1.27 L 0.22 -1.27 M 0.41 -1.22 L 0.49 -1.08 L 0.40 -0.88"
                   stroke="rgba(255,255,255,0.52)"
                   strokeWidth="0.011"
                   strokeLinejoin="miter"
@@ -960,13 +1205,26 @@ export function TechHalfGlobe({
                   stroke="rgba(var(--accent-rgb, 117, 106, 159), 0.3)"
                   strokeWidth="0.007"
                 />
-                {/* Left ear inner triangle */}
-                <polygon
-                  points="-0.14,-1.23 -0.16,-1.37 -0.02,-1.28"
-                  fill="rgba(var(--accent-rgb, 117, 106, 159), 0.26)"
-                  stroke="var(--accent)"
-                  strokeWidth="0.007"
-                />
+                {/* Left ear (pivots independently so ear wiggle leaves zero face seam) */}
+                <g ref={catEarLeftRef}>
+                  <polygon
+                    points="-0.17,-1.21 -0.20,-1.44 0.03,-1.26 -0.07,-1.18"
+                    fill="#0A0A0D"
+                  />
+                  <path
+                    d="M -0.17 -1.22 L -0.20 -1.44 L 0.02 -1.27"
+                    stroke="rgba(255,255,255,0.52)"
+                    strokeWidth="0.011"
+                    strokeLinejoin="miter"
+                    strokeLinecap="square"
+                  />
+                  <polygon
+                    points="-0.14,-1.23 -0.16,-1.37 -0.02,-1.28"
+                    fill="rgba(var(--accent-rgb, 117, 106, 159), 0.26)"
+                    stroke="var(--accent)"
+                    strokeWidth="0.007"
+                  />
+                </g>
 
                 {/* Right ear (only outer ear edges stroked so twitch leaves zero face seam) */}
                 <g ref={catEarRightRef}>
@@ -989,26 +1247,68 @@ export function TechHalfGlobe({
                   />
                 </g>
 
-                {/* Slanted cool origami cat eyes + nose + crisp whiskers */}
+                {/* Slanted cool origami cat eyes + happy/sleep expressions + nose + crisp whiskers */}
                 <g ref={catEyesRef}>
-                  {/* Left & Right slanted cat eyes */}
-                  <polygon
-                    points="-0.06,-1.135 0.055,-1.098 0.02,-1.062 -0.055,-1.088"
-                    fill="var(--primary)"
-                    fillOpacity="0.92"
-                    stroke="rgba(255,255,255,0.75)"
-                    strokeWidth="0.007"
-                  />
-                  <polygon
-                    points="0.30,-1.135 0.185,-1.098 0.22,-1.062 0.295,-1.088"
-                    fill="var(--primary)"
-                    fillOpacity="0.92"
-                    stroke="rgba(255,255,255,0.75)"
-                    strokeWidth="0.007"
-                  />
-                  {/* Tiny white pinpoint eye glints */}
-                  <rect x="-0.015" y="-1.112" width="0.014" height="0.014" fill="#FFFFFF" />
-                  <rect x="0.242" y="-1.112" width="0.014" height="0.014" fill="#FFFFFF" />
+                  <g ref={catNormalEyesRef}>
+                    {/* Left & Right slanted cat eyes */}
+                    <polygon
+                      points="-0.06,-1.135 0.055,-1.098 0.02,-1.062 -0.055,-1.088"
+                      fill="var(--primary)"
+                      fillOpacity="0.92"
+                      stroke="rgba(255,255,255,0.75)"
+                      strokeWidth="0.007"
+                    />
+                    <polygon
+                      points="0.30,-1.135 0.185,-1.098 0.22,-1.062 0.295,-1.088"
+                      fill="var(--primary)"
+                      fillOpacity="0.92"
+                      stroke="rgba(255,255,255,0.75)"
+                      strokeWidth="0.007"
+                    />
+                    {/* Tiny white pinpoint eye glints */}
+                    <rect x="-0.015" y="-1.112" width="0.014" height="0.014" fill="#FFFFFF" />
+                    <rect x="0.242" y="-1.112" width="0.014" height="0.014" fill="#FFFFFF" />
+                  </g>
+
+                  {/* Happy squint eyes (^ ^) when petted / zoomies */}
+                  <g ref={catHappyEyesRef} style={{ opacity: 0 }}>
+                    <path
+                      d="M -0.055 -1.078 L -0.002 -1.122 L 0.048 -1.078"
+                      stroke="var(--primary)"
+                      strokeWidth="0.014"
+                      strokeLinecap="square"
+                      strokeLinejoin="miter"
+                    />
+                    <path
+                      d="M 0.192 -1.078 L 0.242 -1.122 L 0.295 -1.078"
+                      stroke="var(--primary)"
+                      strokeWidth="0.014"
+                      strokeLinecap="square"
+                      strokeLinejoin="miter"
+                    />
+                  </g>
+
+                  {/* Calm closed sleeping eyes (- -) when idle */}
+                  <g ref={catSleepEyesRef} style={{ opacity: 0 }}>
+                    <line
+                      x1="-0.055"
+                      y1="-1.095"
+                      x2="0.05"
+                      y2="-1.095"
+                      stroke="rgba(255,255,255,0.72)"
+                      strokeWidth="0.012"
+                      strokeLinecap="square"
+                    />
+                    <line
+                      x1="0.19"
+                      y1="-1.095"
+                      x2="0.295"
+                      y2="-1.095"
+                      stroke="rgba(255,255,255,0.72)"
+                      strokeWidth="0.012"
+                      strokeLinecap="square"
+                    />
+                  </g>
 
                   {/* Sharp diamond nose */}
                   <polygon
@@ -1043,6 +1343,27 @@ export function TechHalfGlobe({
           className="pointer-events-none absolute z-[28]"
           style={{ left: 0, top: 0, width: 0, height: 0, opacity: 0 }}
         >
+          {/* Tiny rising z z Z characters while sleeping */}
+          <g ref={catSleepZGroupRef} style={{ opacity: 0 }}>
+            {["z", "z", "Z"].map((ch, idx) => (
+              <text
+                key={idx}
+                ref={(el) => {
+                  catSleepZRefs.current[idx] = el;
+                }}
+                x="0"
+                y="0"
+                fill={idx === 2 ? "var(--primary)" : "rgba(255,255,255,0.82)"}
+                fontFamily="monospace"
+                fontWeight="700"
+                fontSize={idx === 0 ? "0.042" : idx === 1 ? "0.052" : "0.064"}
+                textAnchor="middle"
+              >
+                {ch}
+              </text>
+            ))}
+          </g>
+
           {/* Three-line claw slash when paw attacks the icon or swipes the globe */}
           <g ref={catSwipeGroupRef} style={{ opacity: 0 }}>
             <path
@@ -1070,34 +1391,70 @@ export function TechHalfGlobe({
             />
           </g>
 
-          {/* Left Faceted Resting Paw */}
+          {/* Left Faceted Arm + Resting Paw reaching over globe rim */}
           <g ref={catRestPawRef}>
             <polygon
-              points="-0.31,-0.96 -0.29,-0.87 -0.20,-0.84 -0.11,-0.87 -0.12,-0.97"
+              points="-0.29,-0.965 -0.32,-0.895 -0.29,-0.82 -0.20,-0.79 -0.11,-0.82 -0.12,-0.905 -0.15,-0.995"
               fill="#0A0A0D"
+            />
+            <path
+              d="M -0.29 -0.965 L -0.32 -0.895 L -0.29 -0.82 L -0.20 -0.79 L -0.11 -0.82 L -0.12 -0.905 L -0.15 -0.995"
               stroke="rgba(255,255,255,0.56)"
               strokeWidth="0.011"
               strokeLinejoin="miter"
             />
-            <line x1="-0.25" y1="-0.855" x2="-0.25" y2="-0.90" stroke="var(--accent)" strokeWidth="0.011" />
-            <line x1="-0.205" y1="-0.845" x2="-0.205" y2="-0.895" stroke="var(--accent)" strokeWidth="0.011" />
-            <line x1="-0.16" y1="-0.855" x2="-0.16" y2="-0.90" stroke="var(--accent)" strokeWidth="0.011" />
+            <path
+              d="M -0.28 -0.90 L -0.14 -0.905"
+              stroke="rgba(255,255,255,0.16)"
+              strokeWidth="0.007"
+            />
+            <line x1="-0.25" y1="-0.805" x2="-0.25" y2="-0.855" stroke="var(--accent)" strokeWidth="0.011" />
+            <line x1="-0.205" y1="-0.795" x2="-0.205" y2="-0.85" stroke="var(--accent)" strokeWidth="0.011" />
+            <line x1="-0.16" y1="-0.805" x2="-0.16" y2="-0.855" stroke="var(--accent)" strokeWidth="0.011" />
           </g>
 
-          {/* Right Faceted Batting Paw */}
+          {/* Right Dynamic Arm joining shoulder to Batting Paw */}
+          <path
+            ref={catBatArmFillRef}
+            d="M 0.36 -0.942 L 0.49 -0.885 L 0.525 -0.915 L 0.48 -0.905 L 0.29 -0.905 L 0.343 -0.942 Z"
+            fill="#0A0A0D"
+          />
+          <path
+            ref={catBatArmStrokeRef}
+            d="M 0.49 -0.885 L 0.525 -0.915 L 0.48 -0.905 M 0.29 -0.905 L 0.343 -0.942 L 0.36 -0.942"
+            stroke="rgba(255,255,255,0.68)"
+            strokeWidth="0.012"
+            strokeLinejoin="miter"
+          />
+
+          {/* Right Faceted Batting Paw (open top merges smoothly into dynamic arm) */}
           <g ref={catBatPawRef}>
             <polygon
-              points="0.30,-0.98 0.27,-0.87 0.38,-0.81 0.50,-0.86 0.47,-0.98"
+              points="0.29,-0.91 0.27,-0.82 0.38,-0.76 0.50,-0.81 0.48,-0.91"
               fill="#0A0A0D"
+            />
+            <path
+              d="M 0.29 -0.91 L 0.27 -0.82 L 0.38 -0.76 L 0.50 -0.81 L 0.48 -0.91"
               stroke="rgba(255,255,255,0.68)"
               strokeWidth="0.012"
               strokeLinejoin="miter"
             />
-            <line x1="0.33" y1="-0.835" x2="0.33" y2="-0.895" stroke="var(--primary)" strokeWidth="0.012" />
-            <line x1="0.385" y1="-0.818" x2="0.385" y2="-0.885" stroke="var(--primary)" strokeWidth="0.012" />
-            <line x1="0.44" y1="-0.835" x2="0.44" y2="-0.895" stroke="var(--primary)" strokeWidth="0.012" />
+            <line x1="0.33" y1="-0.785" x2="0.33" y2="-0.85" stroke="var(--primary)" strokeWidth="0.012" />
+            <line x1="0.385" y1="-0.768" x2="0.385" y2="-0.84" stroke="var(--primary)" strokeWidth="0.012" />
+            <line x1="0.44" y1="-0.785" x2="0.44" y2="-0.85" stroke="var(--primary)" strokeWidth="0.012" />
           </g>
         </svg>
+
+        {/* Interactive transparent hit area over the cat's head for pet / zoomies */}
+        <button
+          ref={catHitBtnRef}
+          type="button"
+          aria-label="Pet the cat"
+          title="Pet the cat"
+          onClick={() => handleCatPokeRef.current()}
+          className="absolute z-[29] cursor-pointer rounded-sm bg-transparent outline-none focus-visible:ring-1 focus-visible:ring-primary/60"
+          style={{ left: 0, top: 0, width: 0, height: 0 }}
+        />
 
         {/* 3D Projected Technology Icon Nodes */}
         {points.map((pt, idx) => {

@@ -97,28 +97,33 @@ const SECTORS: Array<{
 const PROJECT_TARGETS = [
   {
     id: "StudyForge",
+    short: "SF",
     code: "PRJ_01",
     repoUrl: "https://github.com/adityapraja/StudyForge",
     caseStudyHref: "/projects/studyforge",
   },
   {
     id: "Capacity Connect",
+    short: "CC",
     code: "PRJ_02",
     repoUrl: "https://github.com/adityapraja/capacity-connect",
     caseStudyHref: "/projects/capacity-connect",
   },
   {
     id: "Portfolio",
+    short: "PF",
     code: "SYS_03",
     repoUrl: "https://github.com/adityapraja/portfolio",
   },
   {
     id: "Dotfiles",
+    short: "DOT",
     code: "SYS_04",
     repoUrl: "https://github.com/adityapraja/dotfiles",
   },
   {
     id: "DSA",
+    short: "DSA",
     code: "SYS_05",
     repoUrl: "https://github.com/adityapraja/DSA",
   },
@@ -157,6 +162,11 @@ function makeRadarCurve(a: NodeCoord, b: NodeCoord): string {
   const cx = mx + (-dy / len) * bend;
   const cy = my + (dx / len) * bend;
   return `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+}
+
+function pct(coord: number): string {
+  // Round to 2 decimal places so SSR HTML and browser CSS precision never diverge during hydration
+  return `${Math.round((coord / SIZE) * 10000) / 100}%`;
 }
 
 export function SkillRadarGraph({
@@ -745,15 +755,16 @@ export function SkillRadarGraph({
             <motion.button
               key={target.id}
               type="button"
+              aria-label={`Inspect ${target.id} project`}
               onMouseEnter={() => setHovered({ kind: "project", id: target.id })}
               onMouseLeave={() => setHovered(null)}
               onClick={() => togglePin({ kind: "project", id: target.id })}
               whileTap={reduceMotion ? undefined : { scale: 0.95 }}
               style={{
-                left: `${(x / SIZE) * 100}%`,
-                top: `${(y / SIZE) * 100}%`,
+                left: pct(x),
+                top: pct(y),
               }}
-              className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 cursor-pointer border px-2 py-1 font-mono text-[9px] font-bold tracking-wider uppercase transition-all sm:px-2.5 sm:text-[10px] ${isFocus
+              className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 cursor-pointer border px-1.5 py-0.5 font-mono text-[8px] font-bold tracking-wider whitespace-nowrap uppercase transition-all sm:px-2.5 sm:py-1 sm:text-[10px] ${isFocus
                 ? "border-accent bg-accent text-[#0A0A0C] shadow-[0_0_18px_rgba(var(--accent-rgb,117,106,159),0.45)]"
                 : isSelected
                   ? "border-accent bg-[#0A0A0C] text-white"
@@ -762,7 +773,8 @@ export function SkillRadarGraph({
                     : "border-[#27272A] bg-[#0A0A0C] text-zinc-200 hover:border-accent"
                 }`}
             >
-              {target.id}
+              <span className="sm:hidden">{target.short}</span>
+              <span className="hidden sm:inline">{target.id}</span>
             </motion.button>
           );
         })}
@@ -779,8 +791,8 @@ export function SkillRadarGraph({
             <div
               key={skill.name}
               style={{
-                left: `${(x / SIZE) * 100}%`,
-                top: `${(y / SIZE) * 100}%`,
+                left: pct(x),
+                top: pct(y),
               }}
               className={`absolute -translate-x-1/2 -translate-y-1/2 ${isFocus ? "z-30" : isSelected ? "z-25" : "z-20 hover:z-30"
                 }`}
@@ -850,6 +862,45 @@ export function SkillRadarGraph({
                 </span>
               </motion.button>
             </div>
+          );
+        })}
+      </div>
+
+      {/* Mobile Project Callout Strip (avoids inner-ring label crowding on phones) */}
+      <div className="mx-auto flex max-w-md flex-wrap items-center justify-center gap-1.5 sm:hidden">
+        {PROJECT_TARGETS.map((target) => {
+          const isSelected = activeProjects.has(target.id);
+          const isFocus =
+            activeNode?.kind === "project" && activeNode.id === target.id;
+          const dimmed = Boolean(activeNode) && !isSelected;
+
+          return (
+            <button
+              key={target.id}
+              type="button"
+              onClick={() => togglePin({ kind: "project", id: target.id })}
+              className={`inline-flex cursor-pointer items-center gap-1.5 border px-2 py-1 font-mono text-[10px] font-semibold tracking-wider transition-all ${isFocus
+                ? "border-accent bg-accent text-[#0A0A0C]"
+                : isSelected
+                  ? "border-accent bg-[#0A0A0C] text-white"
+                  : dimmed
+                    ? "border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] opacity-40"
+                    : "border-[#27272A] bg-[#0A0A0C] text-zinc-200 hover:border-accent"
+                }`}
+            >
+              <span
+                className={
+                  isFocus
+                    ? "text-[#0A0A0C]/75"
+                    : isSelected
+                      ? "text-accent"
+                      : "text-[#A1A1AA]"
+                }
+              >
+                {target.short}
+              </span>
+              <span className="uppercase">{target.id}</span>
+            </button>
           );
         })}
       </div>
