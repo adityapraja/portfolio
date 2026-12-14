@@ -154,7 +154,11 @@ export function GlobeAsteroidBridge({
     const getEndpoints = () => {
       const origin = originRef.current;
       const p0 = origin
-        ? { x: origin.x, y: origin.y, size: Math.max(24, origin.size) }
+        ? {
+            x: origin.x,
+            y: origin.docY - window.scrollY,
+            size: Math.max(24, origin.size),
+          }
         : { x: width * 0.5, y: Math.max(40, height * 0.28), size: 36 };
 
       const targetEl = document.getElementById(targetId);
@@ -205,15 +209,29 @@ export function GlobeAsteroidBridge({
       }
 
       const prev = prevFlight;
-      flight += (targetFlight - flight) * Math.min(1, dt * 13);
-      if (Math.abs(targetFlight - flight) < 0.002) {
-        flight = targetFlight;
+      const origin = originRef.current;
+      if (origin) {
+        const syncedTarget =
+          origin.targetBlast <= 0.025
+            ? 0
+            : Math.min(1, (origin.targetBlast - 0.025) / 0.975);
+        const syncedFlight =
+          origin.blast <= 0.025
+            ? 0
+            : Math.min(1, (origin.blast - 0.025) / 0.975);
+        targetFlight = syncedTarget;
+        flight = syncedFlight;
+      } else {
+        flight += (targetFlight - flight) * Math.min(1, dt * 11);
+        if (Math.abs(targetFlight - flight) < 0.001) {
+          flight = targetFlight;
+        }
       }
       prevFlight = flight;
 
       const { p0, p1, p2 } = getEndpoints();
       const landed = flight >= 0.992 && targetFlight >= 0.985;
-      const atRestOnGlobe = flight <= 0.004 && targetFlight <= 0.004;
+      const atRestOnGlobe = flight <= 0 && targetFlight <= 0;
 
       if (landed) {
         if (!dockedRef.current && prev < 0.992) {

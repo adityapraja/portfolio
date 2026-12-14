@@ -74,6 +74,7 @@ export default async function ProjectCaseStudyPage({
       "@id": `${SITE_URL}/#person`,
       name: PROFILE.name,
       url: SITE_URL,
+      image: `${SITE_URL}/avatar.svg`,
     },
   };
 

@@ -9,6 +9,7 @@ interface SectionHeaderProps {
   className?: string;
   cursorVisible?: boolean;
   cursorId?: string;
+  instantOnCursor?: boolean;
 }
 
 export function SectionHeader({
@@ -17,10 +18,11 @@ export function SectionHeader({
   className = "mb-10 text-center",
   cursorVisible = true,
   cursorId,
+  instantOnCursor = false,
 }: SectionHeaderProps) {
   const reduceMotion = useReducedMotion() ?? false;
   const nameRef = useRef<HTMLSpanElement | null>(null);
-  const isInView = useInView(nameRef, { once: true, amount: 0.6 });
+  const isInView = useInView(nameRef, { once: true, amount: 0.05 });
   const [typedCharacters, setTypedCharacters] = useState(0);
 
   useEffect(() => {
@@ -33,17 +35,22 @@ export function SectionHeader({
       if (count >= sectionName.length) {
         window.clearInterval(intervalId);
       }
-    }, 55);
+    }, 34);
 
     return () => window.clearInterval(intervalId);
   }, [isInView, reduceMotion, sectionName]);
 
+  const visibleCount =
+    reduceMotion || (instantOnCursor && cursorVisible)
+      ? sectionName.length
+      : typedCharacters;
+
   return (
     <motion.div
-      initial={reduceMotion ? false : { opacity: 0, y: 18 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 14 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.2 }}
-      transition={{ duration: reduceMotion ? 0 : 0.45 }}
+      viewport={{ once: true, amount: 0.05 }}
+      transition={{ duration: reduceMotion ? 0 : 0.32 }}
       className={className}
     >
       <h2
@@ -62,7 +69,7 @@ export function SectionHeader({
             {sectionName}
           </span>
           <span className="col-start-1 row-start-1">
-            {sectionName.slice(0, reduceMotion ? sectionName.length : typedCharacters)}
+            {sectionName.slice(0, visibleCount)}
             <span
               id={cursorId}
               className={`ml-0.5 inline-block h-[0.78em] w-[0.48em] translate-y-[0.06em] bg-primary ${

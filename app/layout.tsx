@@ -54,6 +54,11 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/",
   },
+  icons: {
+    icon: [{ url: "/avatar.svg", type: "image/svg+xml", sizes: "any" }],
+    shortcut: [{ url: "/avatar.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/apple-icon", sizes: "180x180", type: "image/png" }],
+  },
   openGraph: {
     title: "Aditya Prajapati — Full-Stack Developer & DevOps",
     description: SITE_DESCRIPTION,
@@ -78,6 +83,7 @@ const jsonLd = {
       name: PROFILE.name,
       alternateName: [PROFILE.handle, "adityapraja07"],
       url: SITE_URL,
+      image: `${SITE_URL}/avatar.svg`,
       email: `mailto:${PROFILE.email}`,
       jobTitle: PROFILE.role,
       description: PROFILE.summary,

@@ -459,6 +459,7 @@ export function ProjectsSection({
         sectionName="projects"
         cursorVisible={asteroidDocked}
         cursorId="projects-heading-cursor"
+        instantOnCursor
       />
 
       {/* Interactive Project Folder (<FolderFloat />) */}

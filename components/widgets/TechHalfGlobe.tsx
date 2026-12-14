@@ -134,7 +134,7 @@ function rotatePoint(
 
 export interface AsteroidOrigin {
   x: number;
-  y: number;
+  docY: number;
   size: number;
   blast: number;
   targetBlast: number;
@@ -502,6 +502,7 @@ export function TechHalfGlobe({
 
     const lastZ = new Array<number>(points.length).fill(-1);
     const asteroidIdx = points.findIndex((p) => p.name === asteroidIconName);
+    let lockedOrigin: { x: number; docY: number; size: number } | null = null;
 
     const updateIcons = (
       currentYaw: number,
@@ -528,10 +529,26 @@ export function TechHalfGlobe({
         const baseScale = 0.72 + depthNorm * 0.34;
 
         if (isAsteroid && asteroidOriginRef && containerRect) {
-          asteroidOriginRef.current = {
+          if (b <= 0.025) {
+            lockedOrigin = null;
+          } else if (!lockedOrigin) {
+            lockedOrigin = {
+              x: containerRect.left + baseSx,
+              docY: window.scrollY + containerRect.top + baseSy,
+              size: 40 * baseScale,
+            };
+          }
+
+          const src = lockedOrigin ?? {
             x: containerRect.left + baseSx,
-            y: containerRect.top + baseSy,
+            docY: window.scrollY + containerRect.top + baseSy,
             size: 40 * baseScale,
+          };
+
+          asteroidOriginRef.current = {
+            x: src.x,
+            docY: src.docY,
+            size: src.size,
             blast: b,
             targetBlast: reducedMotion ? 0 : targetBlast,
           };
@@ -571,14 +588,16 @@ export function TechHalfGlobe({
     let visible = true;
 
     const startLoop = () => {
-      if (!alive || rafId || !visible || document.hidden) return;
+      const blastPending = Math.abs(targetBlast - blast) >= 0.001;
+      if (!alive || rafId || (!visible && !blastPending) || document.hidden) return;
       last = performance.now();
       rafId = requestAnimationFrame(frame);
     };
 
     const frame = (now: number) => {
       rafId = 0;
-      if (!alive || !visible || document.hidden) return;
+      const blastPending = Math.abs(targetBlast - blast) >= 0.001;
+      if (!alive || (!visible && !blastPending) || document.hidden) return;
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
 
@@ -600,7 +619,9 @@ export function TechHalfGlobe({
       drawWireframe(activeYaw, activePitch, now / 1000, blast);
       updateIcons(activeYaw, activePitch, blast);
 
-      rafId = requestAnimationFrame(frame);
+      if (visible || Math.abs(targetBlast - blast) >= 0.001) {
+        rafId = requestAnimationFrame(frame);
+      }
     };
 
     syncScrollTarget();
@@ -631,7 +652,7 @@ export function TechHalfGlobe({
 
     const onScroll = () => {
       syncScrollTarget();
-      if (visible && !rafId) startLoop();
+      if (!rafId) startLoop();
     };
     const onVisibilityChange = () => {
       if (!document.hidden) startLoop();
