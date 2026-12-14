@@ -132,10 +132,22 @@ function rotatePoint(
   return { x: x1, y: y2, z: z2 };
 }
 
+export interface AsteroidOrigin {
+  x: number;
+  y: number;
+  size: number;
+  blast: number;
+  targetBlast: number;
+}
+
 export function TechHalfGlobe({
   onSelectSkill,
+  asteroidIconName = "Docker",
+  asteroidOriginRef,
 }: {
   onSelectSkill?: (skill: string) => void;
+  asteroidIconName?: string;
+  asteroidOriginRef?: React.MutableRefObject<AsteroidOrigin | null>;
 }) {
   const reduceMotion = useReducedMotion() ?? false;
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -489,6 +501,7 @@ export function TechHalfGlobe({
     };
 
     const lastZ = new Array<number>(points.length).fill(-1);
+    const asteroidIdx = points.findIndex((p) => p.name === asteroidIconName);
 
     const updateIcons = (
       currentYaw: number,
@@ -497,6 +510,10 @@ export function TechHalfGlobe({
     ) => {
       const b = reducedMotion ? 0 : currentBlast;
       const bEase = 1 - Math.pow(1 - b, 2);
+      const containerRect =
+        asteroidOriginRef && asteroidIdx >= 0
+          ? container.getBoundingClientRect()
+          : null;
 
       for (let i = 0; i < points.length; i++) {
         const el = itemRefs.current[i];
@@ -506,17 +523,36 @@ export function TechHalfGlobe({
 
         const baseSx = cx + r.x * radius;
         const baseSy = cy - r.y * radius;
+        const isAsteroid = i === asteroidIdx;
+        const depthNorm = (r.z + 1) / 2; // 0 (back) .. 1 (front)
+        const baseScale = 0.72 + depthNorm * 0.34;
+
+        if (isAsteroid && asteroidOriginRef && containerRect) {
+          asteroidOriginRef.current = {
+            x: containerRect.left + baseSx,
+            y: containerRect.top + baseSy,
+            size: 40 * baseScale,
+            blast: b,
+            targetBlast: reducedMotion ? 0 : targetBlast,
+          };
+        }
+
+        // Hand off asteroid icon to GlobeAsteroidBridge as soon as blast starts
+        if (isAsteroid && b > 0.025) {
+          el.style.opacity = "0";
+          el.style.pointerEvents = "none";
+          continue;
+        }
+
         const scatter = ICON_SCATTER[i];
         const sx = baseSx + scatter.dx * radius * bEase;
         const sy = baseSy + scatter.dy * radius * bEase;
         const rot = scatter.rot * bEase;
 
-        const depthNorm = (r.z + 1) / 2; // 0 (back) .. 1 (front)
         const isHovered = hoveredIdxRef.current === i && b < 0.15;
         const vFade = verticalFade(baseSy);
 
-        const scale =
-          (isHovered ? 1.14 : 0.72 + depthNorm * 0.34) * (1 - bEase * 0.32);
+        const scale = (isHovered ? 1.14 : baseScale) * (1 - bEase * 0.32);
         const opacity =
           (isHovered ? 1 : (0.24 + depthNorm * 0.76) * Math.max(0.25, vFade)) *
           Math.max(0, 1 - b * 0.92);
@@ -643,7 +679,7 @@ export function TechHalfGlobe({
       container.removeEventListener("pointerleave", onPointerLeave);
       motionQuery.removeEventListener("change", onMotionChange);
     };
-  }, [points, flights]);
+  }, [points, flights, asteroidIconName, asteroidOriginRef]);
 
   return (
     <div className="relative flex w-full flex-col items-center">

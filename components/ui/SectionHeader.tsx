@@ -7,12 +7,16 @@ interface SectionHeaderProps {
   id: string;
   sectionName: string;
   className?: string;
+  cursorVisible?: boolean;
+  cursorId?: string;
 }
 
 export function SectionHeader({
   id,
   sectionName,
   className = "mb-10 text-center",
+  cursorVisible = true,
+  cursorId,
 }: SectionHeaderProps) {
   const reduceMotion = useReducedMotion() ?? false;
   const nameRef = useRef<HTMLSpanElement | null>(null);
@@ -59,7 +63,14 @@ export function SectionHeader({
           </span>
           <span className="col-start-1 row-start-1">
             {sectionName.slice(0, reduceMotion ? sectionName.length : typedCharacters)}
-            <span className="animate-cursor-blink ml-0.5 inline-block h-[0.78em] w-[0.48em] translate-y-[0.06em] bg-primary" />
+            <span
+              id={cursorId}
+              className={`ml-0.5 inline-block h-[0.78em] w-[0.48em] translate-y-[0.06em] bg-primary ${
+                cursorVisible || reduceMotion
+                  ? "animate-cursor-blink opacity-100"
+                  : "opacity-0"
+              }`}
+            />
           </span>
         </span>
       </h2>

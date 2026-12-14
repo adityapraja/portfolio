@@ -421,8 +421,10 @@ function ProjectDetailModal({
 
 export function ProjectsSection({
   onSelectSkill,
+  asteroidDocked = false,
 }: {
   onSelectSkill?: (skill: string) => void;
+  asteroidDocked?: boolean;
 }) {
   const reduceMotion = useReducedMotion() ?? false;
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(
@@ -436,7 +438,12 @@ export function ProjectsSection({
       aria-labelledby="projects-heading"
       className="relative mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-20 sm:px-8"
     >
-      <SectionHeader id="projects-heading" sectionName="projects" />
+      <SectionHeader
+        id="projects-heading"
+        sectionName="projects"
+        cursorVisible={asteroidDocked}
+        cursorId="projects-heading-cursor"
+      />
 
       {/* Interactive Project Folder (<FolderFloat />) */}
       <div className="flex flex-col items-center justify-center pt-16 pb-6">

@@ -11,6 +11,8 @@ import { SkillsSection } from "../sections/SkillsSection";
 import { StatsSection } from "../sections/StatsSection";
 import { ExperienceSection } from "../sections/ExperienceSection";
 import { ContactSection } from "../sections/ContactSection";
+import type { AsteroidOrigin } from "../widgets/TechHalfGlobe";
+import { GlobeAsteroidBridge } from "../widgets/GlobeAsteroidBridge";
 import { smoothScrollTo } from "@/lib/smooth-scroll";
 import {
   applyThemePreset,
@@ -35,6 +37,8 @@ export function PortfolioShell() {
   const [activeSection, setActiveSection] = useState<string>("hero");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(false);
+  const [asteroidDocked, setAsteroidDocked] = useState(false);
+  const asteroidOriginRef = useRef<AsteroidOrigin | null>(null);
   const scrollLockUntilRef = useRef(0);
   const stateRef = useRef({
     activeSection: "hero",
@@ -261,8 +265,12 @@ export function PortfolioShell() {
         <SystemHero
           onSelectSkill={handleSelectSkill}
           onOpenTerminal={openTerminal}
+          asteroidOriginRef={asteroidOriginRef}
         />
-        <ProjectsSection onSelectSkill={handleSelectSkill} />
+        <ProjectsSection
+          onSelectSkill={handleSelectSkill}
+          asteroidDocked={asteroidDocked}
+        />
         <SkillsSection
           highlightedSkill={highlightedSkill}
           onClearHighlight={clearHighlight}
@@ -294,6 +302,13 @@ export function PortfolioShell() {
         onClose={closeTerminal}
         onNavigateSection={navigateToSection}
         onSelectSkill={handleSelectSkill}
+      />
+
+      <GlobeAsteroidBridge
+        iconName="Docker"
+        originRef={asteroidOriginRef}
+        targetId="projects-heading-cursor"
+        onDockedChange={setAsteroidDocked}
       />
 
     </div>

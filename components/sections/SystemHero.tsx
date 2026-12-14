@@ -6,16 +6,18 @@ import { FaLinkedin } from "react-icons/fa";
 import { MdMailOutline } from "react-icons/md";
 import { SiGithub, SiLeetcode } from "react-icons/si";
 import DecryptedText from "../ui/DecryptedText";
-import { TechHalfGlobe } from "../widgets/TechHalfGlobe";
+import { TechHalfGlobe, type AsteroidOrigin } from "../widgets/TechHalfGlobe";
 import { PROFILE } from "@/lib/portfolio-data";
 import { getActiveThemePreset, THEME_EVENT_NAME } from "@/lib/theme-presets";
 
 export function SystemHero({
   onSelectSkill,
   onOpenTerminal,
+  asteroidOriginRef,
 }: {
   onSelectSkill?: (skill: string) => void;
   onOpenTerminal?: () => void;
+  asteroidOriginRef?: React.MutableRefObject<AsteroidOrigin | null>;
 }) {
   const glowRef = useRef<HTMLDivElement | null>(null);
   const [scrambleColor, setScrambleColor] = useState("#FF5A36");
@@ -67,7 +69,10 @@ export function SystemHero({
           }}
           className="relative z-10 -mb-16 flex w-full items-center justify-center sm:-mb-24"
         >
-          <TechHalfGlobe onSelectSkill={onSelectSkill} />
+          <TechHalfGlobe
+            onSelectSkill={onSelectSkill}
+            asteroidOriginRef={asteroidOriginRef}
+          />
         </motion.div>
 
         {/* Name & Social/Email Icons Anchored Low */}
