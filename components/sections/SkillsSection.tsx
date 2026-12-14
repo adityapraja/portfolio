@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import LogoLoop from "../ui/LogoLoop";
 import { SectionHeader } from "../ui/SectionHeader";
 import { TechIcon } from "../ui/TechIcons";
-import { SkillGraph } from "../widgets/SkillGraph";
+import { SkillRadarGraph } from "../widgets/SkillRadarGraph";
 import { SKILLS } from "@/lib/portfolio-data";
 import { getActiveThemePreset, THEME_EVENT_NAME } from "@/lib/theme-presets";
 
@@ -67,7 +67,7 @@ export function SkillsSection({
         />
       </div>
 
-      <SkillGraph
+      <SkillRadarGraph
         highlightedSkill={highlightedSkill}
         onClearHighlight={onClearHighlight}
       />

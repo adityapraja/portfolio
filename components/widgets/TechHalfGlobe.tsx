@@ -161,7 +161,10 @@ export function TechHalfGlobe({
   const catTailRef = useRef<SVGGElement | null>(null);
   const catBatPawRef = useRef<SVGGElement | null>(null);
   const catRestPawRef = useRef<SVGGElement | null>(null);
-  const catSwipeArcRef = useRef<SVGPathElement | null>(null);
+  const catSwipeGroupRef = useRef<SVGGElement | null>(null);
+  const catSlashTopRef = useRef<SVGPathElement | null>(null);
+  const catSlashMidRef = useRef<SVGPathElement | null>(null);
+  const catSlashBotRef = useRef<SVGPathElement | null>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const hoveredIdxRef = useRef<number | null>(null);
   const [hoveredName, setHoveredName] = useState<string | null>(null);
@@ -586,7 +589,9 @@ export function TechHalfGlobe({
       let headLeanY = 0;
       let headTilt = 0;
       let swipeOpacity = 0;
-      let swipeD = "M 0.42 -0.89 Q 0.04 -1.04 -0.34 -0.89";
+      let swipeCoords: [number, number, number, number, number, number] = [
+        0.42, -0.89, 0.04, -1.04, -0.34, -0.89,
+      ];
       let earTwitch = 0;
       let eyeFocusX = 0;
       let eyeFocusY = 0;
@@ -645,13 +650,14 @@ export function TechHalfGlobe({
         eyeFocusX = Math.max(-0.04, Math.min(0.04, (asteroidNorm.x - 0.12) * 0.06));
         eyeFocusY = Math.max(-0.02, Math.min(0.03, (asteroidNorm.y + 1.05) * 0.04));
 
-        const sx = (0.38 + windX).toFixed(3);
-        const sy = (-0.88 + windY).toFixed(3);
-        const mx = (asteroidNorm.x + 0.08).toFixed(3);
-        const my = (asteroidNorm.y - 0.12).toFixed(3);
-        const ex = (asteroidNorm.x - 0.14).toFixed(3);
-        const ey = (asteroidNorm.y + 0.07).toFixed(3);
-        swipeD = `M ${sx} ${sy} Q ${mx} ${my} ${ex} ${ey}`;
+        swipeCoords = [
+          0.38 + windX,
+          -0.88 + windY,
+          asteroidNorm.x + 0.08,
+          asteroidNorm.y - 0.12,
+          asteroidNorm.x - 0.14,
+          asteroidNorm.y + 0.07,
+        ];
       } else if (!reducedMotion && age >= 1.15) {
         const elapsed = age - 1.15;
         const cycleLen = 5.2;
@@ -741,9 +747,30 @@ export function TechHalfGlobe({
         `translate(${(arriveX + batX + px * 0.015).toFixed(4)} ${(arriveY + batY + breath * 0.012).toFixed(4)}) rotate(${batRot.toFixed(2)} 0.38 -0.88)`
       );
 
-      if (catSwipeArcRef.current) {
-        catSwipeArcRef.current.setAttribute("d", swipeD);
-        catSwipeArcRef.current.style.opacity = swipeOpacity.toFixed(3);
+      if (catSwipeGroupRef.current) {
+        catSwipeGroupRef.current.style.opacity = swipeOpacity.toFixed(3);
+        if (swipeOpacity > 0.005) {
+          const [sx, sy, mx, my, ex, ey] = swipeCoords;
+          const dx = ex - sx;
+          const dy = ey - sy;
+          const len = Math.hypot(dx, dy) || 1;
+          const nx = -dy / len;
+          const ny = dx / len;
+
+          const buildClawPath = (perpOffset: number, trim: number) => {
+            const csx = sx + dx * trim + nx * perpOffset;
+            const csy = sy + dy * trim + ny * perpOffset;
+            const cmx = mx + nx * perpOffset;
+            const cmy = my + ny * perpOffset;
+            const cex = ex - dx * trim + nx * perpOffset;
+            const cey = ey - dy * trim + ny * perpOffset;
+            return `M ${csx.toFixed(3)} ${csy.toFixed(3)} Q ${cmx.toFixed(3)} ${cmy.toFixed(3)} ${cex.toFixed(3)} ${cey.toFixed(3)}`;
+          };
+
+          catSlashTopRef.current?.setAttribute("d", buildClawPath(-0.046, 0.08));
+          catSlashMidRef.current?.setAttribute("d", buildClawPath(0, 0));
+          catSlashBotRef.current?.setAttribute("d", buildClawPath(0.046, 0.08));
+        }
       }
     };
 
@@ -1016,15 +1043,32 @@ export function TechHalfGlobe({
           className="pointer-events-none absolute z-[28]"
           style={{ left: 0, top: 0, width: 0, height: 0, opacity: 0 }}
         >
-          {/* Glowing double swipe arc when paw bats the globe */}
-          <path
-            ref={catSwipeArcRef}
-            d="M 0.42 -0.89 Q 0.04 -1.04 -0.34 -0.89"
-            stroke="var(--primary)"
-            strokeWidth="0.016"
-            strokeDasharray="0.09 0.04"
-            style={{ opacity: 0 }}
-          />
+          {/* Three-line claw slash when paw attacks the icon or swipes the globe */}
+          <g ref={catSwipeGroupRef} style={{ opacity: 0 }}>
+            <path
+              ref={catSlashTopRef}
+              d="M 0.36 -0.94 Q 0.04 -1.09 -0.28 -0.94"
+              stroke="#FFFFFF"
+              strokeOpacity="0.88"
+              strokeWidth="0.011"
+              strokeLinecap="round"
+            />
+            <path
+              ref={catSlashMidRef}
+              d="M 0.42 -0.89 Q 0.04 -1.04 -0.34 -0.89"
+              stroke="var(--primary)"
+              strokeWidth="0.017"
+              strokeLinecap="round"
+            />
+            <path
+              ref={catSlashBotRef}
+              d="M 0.36 -0.84 Q 0.04 -0.99 -0.28 -0.84"
+              stroke="var(--primary)"
+              strokeOpacity="0.84"
+              strokeWidth="0.011"
+              strokeLinecap="round"
+            />
+          </g>
 
           {/* Left Faceted Resting Paw */}
           <g ref={catRestPawRef}>

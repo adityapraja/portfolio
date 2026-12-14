@@ -134,11 +134,25 @@ body {
   animation: cyber-scan-burst 420ms ease-out 1 forwards;
 }
 
+@keyframes radar-sweep {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-radar-sweep {
+  animation: radar-sweep 8.5s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-circuit-flow,
   .animate-cursor-blink,
   .animate-cyber-glitch,
-  .animate-cyber-scan {
+  .animate-cyber-scan,
+  .animate-radar-sweep {
     animation: none;
   }
 }
