@@ -847,7 +847,7 @@ export function TechHalfGlobe({
         : Math.sin(nowSeconds * (sleepEase > 0.05 ? 1.1 : 1.6));
 
       if (catBackRef.current) {
-        catBackRef.current.style.opacity = (0.58 * enterEase).toFixed(3);
+        catBackRef.current.style.opacity = (0.78 * enterEase).toFixed(3);
       }
       if (catPawsRef.current) {
         catPawsRef.current.style.opacity = (0.88 * enterEase).toFixed(3);
@@ -880,7 +880,7 @@ export function TechHalfGlobe({
 
       catTailRef.current?.setAttribute(
         "transform",
-        `rotate(${(tailSway + px * 4).toFixed(2)} 0.74 -0.68)`
+        `rotate(${(tailSway + px * 4).toFixed(2)} 0.73 -0.71)`
       );
 
       const pawRestTx = arriveX + px * 0.015;
@@ -894,21 +894,21 @@ export function TechHalfGlobe({
       const pawBatTy = arriveY + batY + breath * 0.012;
       catBatPawRef.current?.setAttribute(
         "transform",
-        `translate(${pawBatTx.toFixed(4)} ${pawBatTy.toFixed(4)}) rotate(${batRot.toFixed(2)} 0.38 -0.88)`
+        `translate(${pawBatTx.toFixed(4)} ${pawBatTy.toFixed(4)}) rotate(${batRot.toFixed(2)} 0.385 -0.86)`
       );
 
       // Keep the batting paw joined smoothly to the cat's right shoulder via an articulated arm
       if (catBatArmFillRef.current && catBatArmStrokeRef.current) {
         const sIx = arriveX + px * 0.015 + 0.36;
         const sIy = arriveY + breath * 0.008 - 0.942;
-        const sOx = arriveX + px * 0.015 + 0.49;
-        const sOy = arriveY + breath * 0.008 - 0.885;
+        const sOx = arriveX + px * 0.015 + 0.52;
+        const sOy = arriveY + breath * 0.008 - 0.865;
 
         const rad = (batRot * Math.PI) / 180;
         const cosR = Math.cos(rad);
         const sinR = Math.sin(rad);
-        const pivotX = 0.38;
-        const pivotY = -0.88;
+        const pivotX = 0.385;
+        const pivotY = -0.86;
 
         const mapWrist = (lx: number, ly: number): [number, number] => {
           const rx = lx - pivotX;
@@ -919,13 +919,13 @@ export function TechHalfGlobe({
           ];
         };
 
-        const [wIx, wIy] = mapWrist(0.29, -0.905);
-        const [wOx, wOy] = mapWrist(0.48, -0.905);
+        const [wIx, wIy] = mapWrist(0.30, -0.90);
+        const [wOx, wOy] = mapWrist(0.47, -0.90);
 
-        const eIx = (sIx + wIx) * 0.5 + 0.018;
-        const eIy = (sIy + wIy) * 0.5 - 0.018;
-        const eOx = (sOx + wOx) * 0.5 + 0.04;
-        const eOy = (sOy + wOy) * 0.5 - 0.02;
+        const eIx = (sIx + wIx) * 0.5 + 0.016;
+        const eIy = (sIy + wIy) * 0.5 - 0.014;
+        const eOx = (sOx + wOx) * 0.5 + 0.036;
+        const eOy = (sOy + wOy) * 0.5 - 0.018;
 
         catBatArmFillRef.current.setAttribute(
           "d",
@@ -1140,48 +1140,36 @@ export function TechHalfGlobe({
 
           <g mask="url(#cat-outside-globe-mask)">
             <g ref={catActorRef}>
-              {/* Sharp geometric origami tail curving outside right flank */}
+              {/* Tapered sculpted origami tail growing smoothly from arched back */}
               <g ref={catTailRef}>
-                <path
-                  d="M 0.78 -0.66 L 0.98 -0.74 L 1.09 -0.94 L 1.02 -1.18 L 1.12 -1.24"
-                  stroke="rgba(255,255,255,0.48)"
-                  strokeWidth="0.028"
-                  strokeLinecap="square"
-                  strokeLinejoin="miter"
-                />
-                <path
-                  d="M 0.78 -0.66 L 0.98 -0.74 L 1.09 -0.94 L 1.02 -1.18 L 1.12 -1.24"
-                  stroke="#0A0A0D"
-                  strokeWidth="0.014"
-                  strokeLinecap="square"
+                <polygon
+                  points="0.71,-0.75 0.87,-0.78 0.99,-0.92 1.03,-1.10 0.99,-1.25 1.05,-1.31 1.09,-1.27 1.04,-1.22 1.08,-1.09 1.04,-0.89 0.90,-0.72 0.74,-0.66"
+                  fill="#0A0A0D"
+                  stroke="rgba(255,255,255,0.56)"
+                  strokeWidth="0.01"
                   strokeLinejoin="miter"
                 />
                 <polygon
-                  points="1.10,-1.27 1.16,-1.25 1.14,-1.20 1.08,-1.22"
+                  points="1.00,-1.25 1.05,-1.31 1.09,-1.27 1.04,-1.21"
                   fill="var(--primary)"
                 />
               </g>
 
-              {/* Subtle geometric shoulders connecting neck behind rim to front arms */}
+              {/* Unified sculpted cat shoulders & arched back silhouette behind globe rim */}
               <polygon
-                points="-0.22,-1.04 -0.32,-0.95 -0.29,-0.88 -0.14,-0.90"
+                points="-0.34,-0.94 -0.26,-1.03 -0.15,-1.06 0.43,-1.02 0.56,-0.97 0.67,-0.88 0.75,-0.75 0.76,-0.64 0.52,-0.76 -0.26,-0.88"
                 fill="#0A0A0D"
               />
               <path
-                d="M -0.22 -1.04 L -0.32 -0.95 L -0.30 -0.89"
-                stroke="rgba(255,255,255,0.46)"
-                strokeWidth="0.01"
+                d="M -0.34 -0.94 L -0.26 -1.03 L -0.19 -1.06 M 0.43 -1.02 L 0.56 -0.97 L 0.67 -0.88 L 0.75 -0.75 L 0.76 -0.65"
+                stroke="rgba(255,255,255,0.56)"
+                strokeWidth="0.011"
                 strokeLinejoin="miter"
-              />
-              <polygon
-                points="0.44,-1.02 0.54,-0.93 0.49,-0.84 0.36,-0.88"
-                fill="#0A0A0D"
               />
               <path
-                d="M 0.44 -1.02 L 0.54 -0.93 L 0.51 -0.85"
-                stroke="rgba(255,255,255,0.46)"
-                strokeWidth="0.01"
-                strokeLinejoin="miter"
+                d="M 0.47 -0.97 L 0.59 -0.89 L 0.66 -0.77"
+                stroke="rgba(var(--accent-rgb, 117, 106, 159), 0.34)"
+                strokeWidth="0.008"
               />
 
               {/* Low-poly Origami Cat Head peeking above the globe */}
@@ -1391,57 +1379,57 @@ export function TechHalfGlobe({
             />
           </g>
 
-          {/* Left Faceted Arm + Resting Paw reaching over globe rim */}
+          {/* Left Sculpted Arm + Resting Paw reaching over globe rim */}
           <g ref={catRestPawRef}>
             <polygon
-              points="-0.29,-0.965 -0.32,-0.895 -0.29,-0.82 -0.20,-0.79 -0.11,-0.82 -0.12,-0.905 -0.15,-0.995"
+              points="-0.33,-0.945 -0.31,-0.885 -0.31,-0.835 -0.27,-0.798 -0.205,-0.79 -0.14,-0.798 -0.115,-0.835 -0.14,-0.895 -0.16,-0.992"
               fill="#0A0A0D"
             />
             <path
-              d="M -0.29 -0.965 L -0.32 -0.895 L -0.29 -0.82 L -0.20 -0.79 L -0.11 -0.82 L -0.12 -0.905 L -0.15 -0.995"
-              stroke="rgba(255,255,255,0.56)"
+              d="M -0.33 -0.945 L -0.31 -0.885 L -0.31 -0.835 L -0.27 -0.798 L -0.205 -0.79 L -0.14 -0.798 L -0.115 -0.835 L -0.14 -0.895 L -0.16 -0.992"
+              stroke="rgba(255,255,255,0.6)"
               strokeWidth="0.011"
               strokeLinejoin="miter"
             />
             <path
-              d="M -0.28 -0.90 L -0.14 -0.905"
+              d="M -0.285 -0.89 L -0.155 -0.895"
               stroke="rgba(255,255,255,0.16)"
               strokeWidth="0.007"
             />
-            <line x1="-0.25" y1="-0.805" x2="-0.25" y2="-0.855" stroke="var(--accent)" strokeWidth="0.011" />
-            <line x1="-0.205" y1="-0.795" x2="-0.205" y2="-0.85" stroke="var(--accent)" strokeWidth="0.011" />
-            <line x1="-0.16" y1="-0.805" x2="-0.16" y2="-0.855" stroke="var(--accent)" strokeWidth="0.011" />
+            <line x1="-0.252" y1="-0.802" x2="-0.252" y2="-0.848" stroke="var(--accent)" strokeWidth="0.011" />
+            <line x1="-0.205" y1="-0.794" x2="-0.205" y2="-0.844" stroke="var(--accent)" strokeWidth="0.011" />
+            <line x1="-0.158" y1="-0.802" x2="-0.158" y2="-0.848" stroke="var(--accent)" strokeWidth="0.011" />
           </g>
 
           {/* Right Dynamic Arm joining shoulder to Batting Paw */}
           <path
             ref={catBatArmFillRef}
-            d="M 0.36 -0.942 L 0.49 -0.885 L 0.525 -0.915 L 0.48 -0.905 L 0.29 -0.905 L 0.343 -0.942 Z"
+            d="M 0.36 -0.942 L 0.52 -0.865 L 0.531 -0.901 L 0.47 -0.90 L 0.30 -0.90 L 0.346 -0.935 Z"
             fill="#0A0A0D"
           />
           <path
             ref={catBatArmStrokeRef}
-            d="M 0.49 -0.885 L 0.525 -0.915 L 0.48 -0.905 M 0.29 -0.905 L 0.343 -0.942 L 0.36 -0.942"
+            d="M 0.52 -0.865 L 0.531 -0.901 L 0.47 -0.90 M 0.30 -0.90 L 0.346 -0.935 L 0.36 -0.942"
             stroke="rgba(255,255,255,0.68)"
             strokeWidth="0.012"
             strokeLinejoin="miter"
           />
 
-          {/* Right Faceted Batting Paw (open top merges smoothly into dynamic arm) */}
+          {/* Right Sculpted Batting Paw (open top merges smoothly into dynamic arm) */}
           <g ref={catBatPawRef}>
             <polygon
-              points="0.29,-0.91 0.27,-0.82 0.38,-0.76 0.50,-0.81 0.48,-0.91"
+              points="0.30,-0.905 0.27,-0.83 0.315,-0.775 0.385,-0.765 0.455,-0.775 0.495,-0.825 0.47,-0.905"
               fill="#0A0A0D"
             />
             <path
-              d="M 0.29 -0.91 L 0.27 -0.82 L 0.38 -0.76 L 0.50 -0.81 L 0.48 -0.91"
+              d="M 0.30 -0.905 L 0.27 -0.83 L 0.315 -0.775 L 0.385 -0.765 L 0.455 -0.775 L 0.495 -0.825 L 0.47 -0.905"
               stroke="rgba(255,255,255,0.68)"
               strokeWidth="0.012"
               strokeLinejoin="miter"
             />
-            <line x1="0.33" y1="-0.785" x2="0.33" y2="-0.85" stroke="var(--primary)" strokeWidth="0.012" />
-            <line x1="0.385" y1="-0.768" x2="0.385" y2="-0.84" stroke="var(--primary)" strokeWidth="0.012" />
-            <line x1="0.44" y1="-0.785" x2="0.44" y2="-0.85" stroke="var(--primary)" strokeWidth="0.012" />
+            <line x1="0.335" y1="-0.78" x2="0.335" y2="-0.842" stroke="var(--primary)" strokeWidth="0.012" />
+            <line x1="0.385" y1="-0.77" x2="0.385" y2="-0.835" stroke="var(--primary)" strokeWidth="0.012" />
+            <line x1="0.435" y1="-0.78" x2="0.435" y2="-0.842" stroke="var(--primary)" strokeWidth="0.012" />
           </g>
         </svg>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { EDUCATION, EXPERIENCE_ROLES } from "@/lib/portfolio-data";
 import { SectionHeader } from "../ui/SectionHeader";
@@ -11,7 +11,30 @@ export function ExperienceSection() {
   const reduceMotion = useReducedMotion() ?? false;
   const timelineRef = useRef<HTMLDivElement | null>(null);
   const dotRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const flashTimersRef = useRef<number[]>([]);
   const [litMask, setLitMask] = useState(0);
+  const [flashMask, setFlashMask] = useState(0);
+
+  useEffect(() => {
+    const timers = flashTimersRef.current;
+    return () => {
+      for (const id of timers) window.clearTimeout(id);
+    };
+  }, []);
+
+  const handleLitChange = useCallback((nextMask: number) => {
+    setLitMask((prev) => {
+      const newlyLit = nextMask & ~prev;
+      if (newlyLit) {
+        setFlashMask((f) => f | newlyLit);
+        const timerId = window.setTimeout(() => {
+          setFlashMask((f) => f & ~newlyLit);
+        }, 520);
+        flashTimersRef.current.push(timerId);
+      }
+      return nextMask;
+    });
+  }, []);
 
   return (
     <section
@@ -57,12 +80,34 @@ export function ExperienceSection() {
             containerRef={timelineRef}
             dotRefs={dotRefs}
             dotCount={EXPERIENCE_ROLES.length}
-            onLitChange={setLitMask}
+            onLitChange={handleLitChange}
           />
           {EXPERIENCE_ROLES.map((item, idx) => {
-            const isLit = reduceMotion || Boolean(litMask & (1 << idx));
+            const bit = 1 << idx;
+            const isLit = reduceMotion || Boolean(litMask & bit);
+            const isFlashing = !reduceMotion && Boolean(flashMask & bit);
             return (
               <div key={item.id} className="relative">
+                {/* Resting branch hairline + animated plasma trace from asteroid dot into card */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-[22.5px] -left-6 h-px w-6 bg-[#27272A]/60 sm:-left-8 sm:w-8"
+                />
+                <motion.span
+                  aria-hidden="true"
+                  initial={false}
+                  animate={{
+                    scaleX: isLit ? 1 : 0,
+                    opacity: isFlashing ? 1 : isLit ? 0.55 : 0,
+                  }}
+                  transition={{ duration: reduceMotion ? 0 : 0.22, ease: "easeOut" }}
+                  className={`pointer-events-none absolute top-[22px] -left-6 h-[1.5px] w-6 origin-left sm:-left-8 sm:w-8 ${
+                    item.highlight
+                      ? "bg-primary shadow-[0_0_8px_rgba(var(--primary-rgb,255,90,54),0.8)]"
+                      : "bg-accent shadow-[0_0_8px_rgba(var(--accent-rgb,117,106,159),0.75)]"
+                  }`}
+                />
+
                 {/* Square timeline marker anchored strictly on the border-l rail */}
                 <span
                   ref={(el) => {
@@ -87,10 +132,16 @@ export function ExperienceSection() {
                     delay: reduceMotion ? 0 : idx * 0.08,
                   }}
                   whileHover={reduceMotion ? undefined : { x: 4 }}
-                  className={`relative flex flex-col gap-1.5 border bg-[#0A0A0C] p-3.5 transition-colors sm:p-4 ${
-                    item.highlight
-                      ? "border-primary/55 hover:border-primary"
-                      : "border-[#27272A] hover:border-accent/80"
+                  className={`relative flex flex-col gap-1.5 border bg-[#0A0A0C] p-3.5 transition-all duration-500 sm:p-4 ${
+                    isFlashing
+                      ? item.highlight
+                        ? "border-primary shadow-[0_0_24px_rgba(var(--primary-rgb,255,90,54),0.26)]"
+                        : "border-accent shadow-[0_0_22px_rgba(var(--accent-rgb,117,106,159),0.26)]"
+                      : isLit
+                        ? item.highlight
+                          ? "border-primary/65 shadow-[0_0_14px_rgba(var(--primary-rgb,255,90,54),0.08)] hover:border-primary"
+                          : "border-accent/55 shadow-[0_0_14px_rgba(var(--accent-rgb,117,106,159),0.08)] hover:border-accent"
+                        : "border-[#27272A] hover:border-accent/80"
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] font-semibold">
@@ -102,7 +153,15 @@ export function ExperienceSection() {
                     </span>
                   </div>
 
-                  <h3 className="font-display text-base font-bold text-white sm:text-lg">
+                  <h3
+                    className={`font-display text-base font-bold transition-colors duration-300 sm:text-lg ${
+                      isFlashing
+                        ? item.highlight
+                          ? "text-primary"
+                          : "text-accent"
+                        : "text-white"
+                    }`}
+                  >
                     {item.role}
                   </h3>
 

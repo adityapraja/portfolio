@@ -10,6 +10,31 @@ import { TechHalfGlobe, type AsteroidOrigin } from "../widgets/TechHalfGlobe";
 import { PROFILE } from "@/lib/portfolio-data";
 import { getActiveThemePreset, THEME_EVENT_NAME } from "@/lib/theme-presets";
 
+type HeroActionId = "github" | "linkedin" | "leetcode" | "email" | "terminal";
+
+function HeroActionBrackets({ reduceMotion }: { reduceMotion: boolean }) {
+  return (
+    <motion.span
+      layoutId="hero-action-brackets"
+      aria-hidden="true"
+      transition={
+        reduceMotion
+          ? { duration: 0 }
+          : { type: "spring", stiffness: 420, damping: 32 }
+      }
+      className="pointer-events-none absolute -inset-1 z-20"
+      style={{
+        filter: "drop-shadow(0 0 6px rgba(var(--primary-rgb, 255, 90, 54), 0.65))",
+      }}
+    >
+      <span className="absolute top-0 left-0 h-1 w-1 border-t-[1.5px] border-l-[1.5px] border-primary" />
+      <span className="absolute top-0 right-0 h-1 w-1 border-t-[1.5px] border-r-[1.5px] border-primary" />
+      <span className="absolute bottom-0 left-0 h-1 w-1 border-b-[1.5px] border-l-[1.5px] border-primary" />
+      <span className="absolute right-0 bottom-0 h-1 w-1 border-r-[1.5px] border-b-[1.5px] border-primary" />
+    </motion.span>
+  );
+}
+
 export function SystemHero({
   onSelectSkill,
   onOpenTerminal,
@@ -21,6 +46,7 @@ export function SystemHero({
 }) {
   const glowRef = useRef<HTMLDivElement | null>(null);
   const [scrambleColor, setScrambleColor] = useState("#FF5A36");
+  const [hoveredAction, setHoveredAction] = useState<HeroActionId | null>(null);
   const reduceMotion = useReducedMotion() ?? false;
 
   useEffect(() => {
@@ -131,54 +157,71 @@ export function SystemHero({
               delay: reduceMotion ? 0 : 0.24,
               ease: [0.22, 1, 0.36, 1],
             }}
+            onMouseLeave={() => setHoveredAction(null)}
             className="mt-6 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3"
           >
-            <a
-              href={PROFILE.github}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="GitHub"
-              title="GitHub — adityapraja"
-              className="flex h-11 w-11 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary motion-reduce:transform-none motion-reduce:transition-none sm:h-12 sm:w-12"
-            >
-              <SiGithub className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />
-            </a>
-
-            <a
-              href={PROFILE.linkedin}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="LinkedIn"
-              title="LinkedIn — adityaprajapati13"
-              className="flex h-11 w-11 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary motion-reduce:transform-none motion-reduce:transition-none sm:h-12 sm:w-12"
-            >
-              <FaLinkedin className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />
-            </a>
-
-            <a
-              href={PROFILE.leetcode}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="LeetCode"
-              title="LeetCode — adityapraja"
-              className="flex h-11 w-11 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary motion-reduce:transform-none motion-reduce:transition-none sm:h-12 sm:w-12"
-            >
-              <SiLeetcode className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />
-            </a>
-
-            <a
-              href={`mailto:${PROFILE.email}`}
-              aria-label={`Email ${PROFILE.email}`}
-              title={PROFILE.email}
-              className="flex h-11 w-11 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary motion-reduce:transform-none motion-reduce:transition-none sm:h-12 sm:w-12"
-            >
-              <MdMailOutline className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />
-            </a>
+            {(
+              [
+                {
+                  id: "github" as const,
+                  href: PROFILE.github,
+                  external: true,
+                  ariaLabel: "GitHub",
+                  title: "GitHub — adityapraja",
+                  icon: <SiGithub className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />,
+                },
+                {
+                  id: "linkedin" as const,
+                  href: PROFILE.linkedin,
+                  external: true,
+                  ariaLabel: "LinkedIn",
+                  title: "LinkedIn — adityaprajapati13",
+                  icon: <FaLinkedin className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />,
+                },
+                {
+                  id: "leetcode" as const,
+                  href: PROFILE.leetcode,
+                  external: true,
+                  ariaLabel: "LeetCode",
+                  title: "LeetCode — adityapraja",
+                  icon: <SiLeetcode className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />,
+                },
+                {
+                  id: "email" as const,
+                  href: `mailto:${PROFILE.email}`,
+                  external: false,
+                  ariaLabel: `Email ${PROFILE.email}`,
+                  title: PROFILE.email,
+                  icon: <MdMailOutline className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />,
+                },
+              ] as const
+            ).map((item) => (
+              <a
+                key={item.id}
+                href={item.href}
+                target={item.external ? "_blank" : undefined}
+                rel={item.external ? "noopener noreferrer" : undefined}
+                aria-label={item.ariaLabel}
+                title={item.title}
+                onMouseEnter={() => setHoveredAction(item.id)}
+                onFocus={() => setHoveredAction(item.id)}
+                onBlur={() => setHoveredAction(null)}
+                className="relative flex h-11 w-11 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary motion-reduce:transform-none motion-reduce:transition-none sm:h-12 sm:w-12"
+              >
+                {hoveredAction === item.id && (
+                  <HeroActionBrackets reduceMotion={reduceMotion} />
+                )}
+                {item.icon}
+              </a>
+            ))}
 
             {onOpenTerminal && (
               <motion.button
                 type="button"
                 onClick={onOpenTerminal}
+                onMouseEnter={() => setHoveredAction("terminal")}
+                onFocus={() => setHoveredAction("terminal")}
+                onBlur={() => setHoveredAction(null)}
                 aria-label="Open interactive TUI terminal"
                 title="Open Interactive Terminal (` or click)"
                 whileTap={reduceMotion ? undefined : { scale: 0.97 }}
@@ -187,8 +230,11 @@ export function SystemHero({
                     ? { duration: 0 }
                     : { type: "spring", stiffness: 500, damping: 28 }
                 }
-                className="group inline-flex h-11 cursor-pointer items-center gap-2 border border-primary/65 bg-primary/12 px-3.5 font-mono text-xs font-bold tracking-wider text-white uppercase transition-all hover:-translate-y-0.5 hover:border-primary hover:bg-primary hover:text-[#0A0A0C] motion-reduce:transform-none motion-reduce:transition-none sm:h-12 sm:px-4"
+                className="group relative inline-flex h-11 cursor-pointer items-center gap-2 border border-primary/65 bg-primary/12 px-3.5 font-mono text-xs font-bold tracking-wider text-white uppercase transition-all hover:-translate-y-0.5 hover:border-primary hover:bg-primary hover:text-[#0A0A0C] motion-reduce:transform-none motion-reduce:transition-none sm:h-12 sm:px-4"
               >
+                {hoveredAction === "terminal" && (
+                  <HeroActionBrackets reduceMotion={reduceMotion} />
+                )}
                 <span className="text-primary transition-colors group-hover:text-[#0A0A0C]">
                   &gt;_
                 </span>
