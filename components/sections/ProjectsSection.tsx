@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { copyToClipboard } from "@/lib/clipboard";
 import { PROJECTS, type ProjectItem } from "@/lib/portfolio-data";
@@ -18,10 +19,12 @@ const FOLDER_ITEMS = PROJECTS.map((p) => ({
 function CompactProjectCard({
   project,
   index,
+  folderOpen,
   onOpen,
 }: {
   project: ProjectItem;
   index: number;
+  folderOpen: boolean;
   onOpen: () => void;
 }) {
   const [hovered, setHovered] = useState(false);
@@ -78,7 +81,7 @@ function CompactProjectCard({
               : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }
           }
         >
-          <TechAsteroidRain stack={project.stack} active={hovered} />
+          <TechAsteroidRain stack={project.stack} active={hovered && folderOpen} />
         </motion.div>
         <motion.div
           aria-hidden="true"
@@ -141,6 +144,12 @@ function CompactProjectCard({
         <div className="flex items-center justify-between gap-2 border-t border-[#27272A] bg-white/[0.015] px-5 py-2.5 font-mono text-[11px] font-semibold">
           <span className="truncate text-accent">{project.teamContext}</span>
           <div className="flex shrink-0 items-center gap-3">
+            <Link
+              href={`/projects/${project.id}`}
+              className="text-[#A1A1AA] transition-colors hover:text-white"
+            >
+              Case Study →
+            </Link>
             {project.liveUrl && (
               <a
                 href={project.liveUrl}
@@ -403,6 +412,13 @@ function ProjectDetailModal({
                 <span aria-hidden="true">↗</span>
               </a>
             )}
+            <Link
+              href={`/projects/${project.id}`}
+              className="inline-flex items-center gap-1.5 border border-[#27272A] bg-white/[0.02] px-3 py-2 text-[#A1A1AA] transition-colors hover:border-primary hover:text-white"
+            >
+              <span>Case Study</span>
+              <span aria-hidden="true">→</span>
+            </Link>
             <a
               href={project.repoUrl}
               target="_blank"
@@ -482,36 +498,61 @@ export function ProjectsSection({
           stagger={45}
           bounce={0.3}
         />
+
+        {/* Crawlable direct case-study links always visible in initial HTML */}
+        <nav
+          aria-label="Project case studies"
+          className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 font-mono text-xs"
+        >
+          {PROJECTS.map((project, idx) => (
+            <React.Fragment key={project.id}>
+              {idx > 0 && (
+                <span aria-hidden="true" className="text-[#3F3F46]">
+                  /
+                </span>
+              )}
+              <Link
+                href={`/projects/${project.id}`}
+                className="text-[#A1A1AA] underline-offset-4 transition-colors hover:text-primary hover:underline"
+              >
+                {project.name}
+              </Link>
+            </React.Fragment>
+          ))}
+        </nav>
       </div>
 
-      {/* Reveal Project Cards & Git Activity when Folder is Opened */}
-      <AnimatePresence initial={false}>
-        {folderOpen && (
-          <motion.div
-            initial={reduceMotion ? false : { opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
-            transition={{
-              duration: reduceMotion ? 0 : 0.35,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            className="pt-4"
-          >
-            <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-2">
-              {PROJECTS.map((project, idx) => (
-                <CompactProjectCard
-                  key={project.id}
-                  project={project}
-                  index={idx}
-                  onOpen={() => setSelectedProject(project)}
-                />
-              ))}
-            </div>
+      {/* Always-mounted for SSR crawlability, collapsed smoothly until folder opens */}
+      <motion.div
+        initial={false}
+        animate={{
+          height: folderOpen ? "auto" : 0,
+          opacity: folderOpen ? 1 : 0,
+        }}
+        transition={{
+          duration: reduceMotion ? 0 : 0.35,
+          ease: [0.22, 1, 0.36, 1],
+        }}
+        aria-hidden={!folderOpen}
+        inert={!folderOpen ? true : undefined}
+        className="overflow-hidden"
+      >
+        <div className="pt-4">
+          <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-2">
+            {PROJECTS.map((project, idx) => (
+              <CompactProjectCard
+                key={project.id}
+                project={project}
+                index={idx}
+                folderOpen={folderOpen}
+                onOpen={() => setSelectedProject(project)}
+              />
+            ))}
+          </div>
 
-            <GitActivityStrip />
-          </motion.div>
-        )}
-      </AnimatePresence>
+          {folderOpen && <GitActivityStrip />}
+        </div>
+      </motion.div>
 
       <AnimatePresence>
         {selectedProject && (
