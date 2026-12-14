@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/avatar.svg",
+        source: "/:icon(avatar\\.svg|favicon\\.ico|icon-48\\.png|icon-96\\.png|icon-144\\.png|apple-touch-icon\\.png)",
         headers: [
           {
             key: "Cache-Control",
