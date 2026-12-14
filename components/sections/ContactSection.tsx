@@ -107,14 +107,14 @@ export function ContactSection() {
     >
       <SectionHeader id="contact-heading" sectionName="contact" />
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
         {/* Direct Channels */}
         <motion.div
           initial={reduceMotion ? false : { opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
           transition={{ duration: reduceMotion ? 0 : 0.45 }}
-          className="flex flex-col justify-between gap-6 border border-[#27272A] bg-white/[0.015] p-6 lg:col-span-5"
+          className="flex flex-col justify-between gap-6 border border-[#27272A] bg-white/[0.015] p-4 sm:p-6 lg:col-span-5"
         >
           <div className="space-y-4">
             <h3 className="font-display text-xl font-bold text-white">Direct Channels</h3>
@@ -185,7 +185,7 @@ export function ContactSection() {
             duration: reduceMotion ? 0 : 0.45,
             delay: reduceMotion ? 0 : 0.08,
           }}
-          className="flex flex-col gap-5 border border-[#27272A] bg-[#0A0A0C] p-6 lg:col-span-7"
+          className="flex flex-col gap-5 border border-[#27272A] bg-[#0A0A0C] p-4 sm:p-6 lg:col-span-7"
         >
           {/* Topic selector */}
           <div className="space-y-2">
@@ -350,7 +350,7 @@ export function ContactSection() {
                   ? { duration: 0 }
                   : { type: "spring", stiffness: 500, damping: 28 }
               }
-              className="inline-flex h-11 cursor-pointer items-center gap-2 bg-primary px-6 font-mono text-xs font-semibold tracking-wider text-[#0A0A0C] uppercase transition-all hover:-translate-y-0.5 hover:bg-primary-hover disabled:cursor-wait disabled:opacity-65"
+              className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 bg-primary px-6 font-mono text-xs font-semibold tracking-wider text-[#0A0A0C] uppercase transition-all hover:-translate-y-0.5 hover:bg-primary-hover disabled:cursor-wait disabled:opacity-65 sm:w-auto"
             >
               <span>{status === "sending" ? "Sending..." : "Send Message"}</span>
               <span aria-hidden="true">→</span>

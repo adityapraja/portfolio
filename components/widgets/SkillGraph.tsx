@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { PROFILE, PROJECTS, SKILLS, type SkillProof } from "@/lib/portfolio-data";
 import { TechIcon } from "../ui/TechIcons";
@@ -42,6 +43,7 @@ const PROJECT_NODES: Array<{
   subtitle: string;
   href: string;
   liveUrl?: string;
+  caseStudyHref?: string;
 }> = [
   {
     id: "StudyForge",
@@ -49,6 +51,7 @@ const PROJECT_NODES: Array<{
     subtitle: "React · Express · Postgres · Docker",
     href: STUDYFORGE?.repoUrl ?? "https://github.com/adityapraja/StudyForge",
     liveUrl: STUDYFORGE?.liveUrl,
+    caseStudyHref: "/projects/studyforge",
   },
   {
     id: "Capacity Connect",
@@ -56,12 +59,14 @@ const PROJECT_NODES: Array<{
     subtitle: "Next.js · MERN · Redis · CI",
     href: CAPACITY_CONNECT?.repoUrl ?? "https://github.com/adityapraja/capacity-connect",
     liveUrl: CAPACITY_CONNECT?.liveUrl,
+    caseStudyHref: "/projects/capacity-connect",
   },
   {
     id: "Portfolio",
     code: "SYS_03",
     subtitle: "Next.js 16 · TS · Motion",
-    href: PROFILE.github,
+    href: "https://github.com/adityapraja/portfolio",
+    liveUrl: "https://adityapraja.in",
   },
   {
     id: "Dotfiles",
@@ -93,6 +98,7 @@ export function SkillGraph({
 }) {
   const reduceMotion = useReducedMotion() ?? false;
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
   const nodeRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const [edges, setEdges] = useState<EdgePath[]>([]);
   const [boxSize, setBoxSize] = useState({ width: 0, height: 0 });
@@ -203,9 +209,21 @@ export function SkillGraph({
     computeEdges();
     const observer = new ResizeObserver(scheduleCompute);
     observer.observe(container);
+    if (gridRef.current) observer.observe(gridRef.current);
+
+    let disposed = false;
+    document.fonts?.ready.then(() => {
+      if (!disposed) scheduleCompute();
+    });
+    document.fonts?.addEventListener?.("loadingdone", scheduleCompute);
+    window.addEventListener("resize", scheduleCompute);
+
     return () => {
+      disposed = true;
       if (rafId) window.cancelAnimationFrame(rafId);
       observer.disconnect();
+      document.fonts?.removeEventListener?.("loadingdone", scheduleCompute);
+      window.removeEventListener("resize", scheduleCompute);
     };
   }, []);
 
@@ -290,7 +308,8 @@ export function SkillGraph({
           const found = PROJECT_NODES.find((pn) => pn.id === p);
           return {
             label: p,
-            href: found?.liveUrl ?? found?.href ?? PROFILE.github,
+            href: found?.caseStudyHref ?? found?.liveUrl ?? found?.href ?? PROFILE.github,
+            internal: Boolean(found?.caseStudyHref),
           };
         }),
       };
@@ -305,7 +324,8 @@ export function SkillGraph({
           const found = PROJECT_NODES.find((pn) => pn.id === p);
           return {
             label: p,
-            href: found?.liveUrl ?? found?.href ?? PROFILE.github,
+            href: found?.caseStudyHref ?? found?.liveUrl ?? found?.href ?? PROFILE.github,
+            internal: Boolean(found?.caseStudyHref),
           };
         }),
       };
@@ -322,21 +342,29 @@ export function SkillGraph({
         projNode?.subtitle ??
         "Linked engineering repository.",
       links: [
+        ...(projNode?.caseStudyHref
+          ? [{ label: "Case Study", href: projNode.caseStudyHref, internal: true }]
+          : []),
         ...(projNode?.liveUrl
-          ? [{ label: "Live Demo", href: projNode.liveUrl }]
+          ? [{ label: "Live Demo", href: projNode.liveUrl, internal: false }]
           : []),
         ...(projNode?.href
-          ? [{ label: "GitHub Source", href: projNode.href }]
+          ? [{ label: "GitHub Source", href: projNode.href, internal: false }]
           : []),
       ],
     };
   }, [activeNode, activeProjects, activeSkills]);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3 sm:gap-4">
+      <div className="flex items-center justify-between font-mono text-[10px] font-semibold text-[#71717A] md:hidden">
+        <span>← swipe graph horizontally</span>
+        <span>tap any node →</span>
+      </div>
+
       {/* Circuit Graph Canvas (horizontally scrollable on narrow screens) */}
       <div className="overflow-x-auto border border-[#27272A] bg-[#0A0A0C]">
-        <div ref={containerRef} className="relative min-w-[680px] p-6">
+        <div ref={containerRef} className="relative min-w-[680px] p-5 sm:p-6">
           {/* Subtle coordinate background */}
           <div
             aria-hidden="true"
@@ -348,7 +376,7 @@ export function SkillGraph({
             }}
           />
 
-          {/* SVG Wiring Overlay (Curves appear only on hover or click) */}
+          {/* SVG Wiring Overlay (subtle resting topology + bright animated traces on hover/click) */}
           {boxSize.width > 0 && (
             <svg
               aria-hidden="true"
@@ -357,6 +385,17 @@ export function SkillGraph({
               viewBox={`0 0 ${boxSize.width} ${boxSize.height}`}
               className="pointer-events-none absolute inset-0 z-10"
             >
+              {edges.map((edge) => (
+                <path
+                  key={`base:${edge.id}`}
+                  d={edge.d}
+                  fill="none"
+                  stroke="#3F3F46"
+                  strokeWidth={1}
+                  strokeOpacity={activeNode ? 0.14 : 0.45}
+                />
+              ))}
+
               <AnimatePresence>
                 {edges
                   .filter((e) => activeEdgeIds.has(e.id))
@@ -415,7 +454,10 @@ export function SkillGraph({
           )}
 
           {/* 3-Column Interactive Node Layout */}
-          <div className="relative z-20 grid grid-cols-[190px_1fr_210px] items-center gap-12 lg:gap-20">
+          <div
+            ref={gridRef}
+            className="relative z-20 grid grid-cols-[170px_minmax(205px,1fr)_195px] items-center gap-12 sm:grid-cols-[185px_minmax(220px,1fr)_210px] lg:gap-20"
+          >
             {/* Column 1: Domains */}
             <div className="flex flex-col gap-6">
               <div className="font-mono text-[10px] font-semibold tracking-[0.16em] text-[#A1A1AA] uppercase">
@@ -510,7 +552,7 @@ export function SkillGraph({
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <TechIcon name={skill.name} className="h-4 w-4 shrink-0" />
-                      <span>{skill.name}</span>
+                      <span className="whitespace-nowrap">{skill.name}</span>
                     </span>
                     <span
                       className={`text-[10px] ${
@@ -609,18 +651,29 @@ export function SkillGraph({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-semibold">
-            {inspector.links.map((lk) => (
-              <a
-                key={lk.label}
-                href={lk.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 border border-[#27272A] bg-[#0A0A0C] px-3 py-1.5 text-white transition-colors hover:border-primary"
-              >
-                <span>{lk.label}</span>
-                <span aria-hidden="true">↗</span>
-              </a>
-            ))}
+            {inspector.links.map((lk) =>
+              lk.internal ? (
+                <Link
+                  key={lk.label}
+                  href={lk.href}
+                  className="inline-flex items-center gap-1.5 border border-[#27272A] bg-[#0A0A0C] px-3 py-1.5 text-white transition-colors hover:border-primary"
+                >
+                  <span>{lk.label}</span>
+                  <span aria-hidden="true">→</span>
+                </Link>
+              ) : (
+                <a
+                  key={lk.label}
+                  href={lk.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 border border-[#27272A] bg-[#0A0A0C] px-3 py-1.5 text-white transition-colors hover:border-primary"
+                >
+                  <span>{lk.label}</span>
+                  <span aria-hidden="true">↗</span>
+                </a>
+              )
+            )}
             {(pinned || externalPin) && (
               <motion.button
                 type="button"

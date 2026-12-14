@@ -227,7 +227,7 @@ export function PortfolioShell() {
   }, [navigateToSection]);
 
   return (
-    <div className="relative flex min-h-dvh flex-1 flex-col bg-[#0A0A0C] text-white">
+    <div className="relative flex min-h-dvh flex-1 flex-col overflow-x-clip bg-[#0A0A0C] text-white">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-0.5"

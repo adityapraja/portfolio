@@ -141,7 +141,7 @@ function CompactProjectCard({
         </motion.button>
 
         {/* Compact Action Footer */}
-        <div className="flex items-center justify-between gap-2 border-t border-[#27272A] bg-white/[0.015] px-5 py-2.5 font-mono text-[11px] font-semibold">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#27272A] bg-white/[0.015] px-4 py-2.5 font-mono text-[11px] font-semibold sm:px-5">
           <span className="truncate text-accent">{project.teamContext}</span>
           <div className="flex shrink-0 items-center gap-3">
             <Link
@@ -210,7 +210,7 @@ function ProjectDetailModal({
       exit={{ opacity: 0 }}
       transition={{ duration: reduceMotion ? 0 : 0.3 }}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
     >
       <motion.div
         role="dialog"
@@ -224,7 +224,7 @@ function ProjectDetailModal({
           ease: [0.22, 1, 0.36, 1],
         }}
         onClick={(e) => e.stopPropagation()}
-        className="relative max-h-[88dvh] w-full max-w-3xl overflow-y-auto border border-[#27272A] bg-[#0A0A0C] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.85)] sm:p-8"
+        className="relative max-h-[88dvh] w-full max-w-3xl overflow-y-auto border border-[#27272A] bg-[#0A0A0C] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.85)] sm:p-8"
       >
         {/* Modal Header */}
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#27272A] pb-5">
@@ -490,7 +490,7 @@ export function ProjectsSection({
           width={220}
           height={156}
           radius={0}
-          spread={170}
+          spread={135}
           lift={24}
           tilt={6}
           flapAngle={34}

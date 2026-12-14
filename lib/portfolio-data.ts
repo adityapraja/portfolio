@@ -254,7 +254,7 @@ export const SKILLS: SkillProof[] = [
     name: "React",
     category: "Frameworks",
     proof: "Component architecture, focus timer state recovery, and interactive canvas integration.",
-    projects: ["StudyForge", "Capacity Connect"],
+    projects: ["StudyForge", "Capacity Connect", "Portfolio"],
   },
   {
     name: "Next.js",
@@ -318,7 +318,7 @@ export const SKILLS: SkillProof[] = [
     name: "Vercel",
     category: "Infrastructure",
     proof: "Frontend deployment, API rewrites/proxying, and preview environment configuration.",
-    projects: ["StudyForge", "Capacity Connect"],
+    projects: ["StudyForge", "Capacity Connect", "Portfolio"],
   },
 ];
 

@@ -45,7 +45,7 @@ export function SystemHero({
       id="hero"
       aria-label="Hero"
       onPointerMove={handlePointerMove}
-      className="relative flex min-h-dvh w-full flex-col justify-end overflow-hidden bg-transparent px-4 pt-16 pb-10 text-white sm:px-8 sm:pt-20 sm:pb-14"
+      className="relative flex min-h-[82dvh] w-full flex-col justify-center overflow-hidden bg-transparent px-4 pt-24 pb-8 text-white sm:min-h-dvh sm:justify-end sm:px-8 sm:pt-20 sm:pb-14"
     >
       {/* Interactive pointer-reactive radial aura */}
       <div
@@ -58,7 +58,7 @@ export function SystemHero({
         }}
       />
 
-      <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-end">
+      <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center sm:justify-end">
         {/* Minimal 3D Globe softly fading behind the hero name */}
         <motion.div
           initial={reduceMotion ? false : { opacity: 0, y: 12 }}
@@ -67,7 +67,7 @@ export function SystemHero({
             duration: reduceMotion ? 0 : 0.55,
             ease: [0.22, 1, 0.36, 1],
           }}
-          className="relative z-10 -mb-16 flex w-full items-center justify-center sm:-mb-24"
+          className="relative z-10 -mb-6 flex w-full items-center justify-center sm:-mb-20 lg:-mb-24"
         >
           <TechHalfGlobe
             onSelectSkill={onSelectSkill}
@@ -78,7 +78,7 @@ export function SystemHero({
         {/* Name & Social/Email Icons Anchored Low */}
         <div className="relative z-20 flex w-full max-w-5xl flex-col items-center text-center">
           {/* Hero Headline (<DecryptedText />) */}
-          <h1 className="text-center font-display text-[clamp(2.65rem,8vw,5.4rem)] leading-[1.02] font-bold tracking-tight text-white">
+          <h1 className="text-center font-display text-[clamp(1.95rem,7.8vw,5.4rem)] leading-[1.02] font-bold tracking-tight text-white">
             <span className="block overflow-hidden">
               <motion.span
                 initial={reduceMotion ? false : { y: "100%" }}
@@ -131,7 +131,7 @@ export function SystemHero({
               delay: reduceMotion ? 0 : 0.24,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="mt-6 flex items-center justify-center gap-3"
+            className="mt-6 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3"
           >
             <a
               href={PROFILE.github}
@@ -139,9 +139,9 @@ export function SystemHero({
               rel="noopener noreferrer"
               aria-label="GitHub"
               title="GitHub — adityapraja"
-              className="flex h-12 w-12 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary motion-reduce:transform-none motion-reduce:transition-none"
+              className="flex h-11 w-11 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary motion-reduce:transform-none motion-reduce:transition-none sm:h-12 sm:w-12"
             >
-              <SiGithub className="h-5 w-5" aria-hidden="true" />
+              <SiGithub className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />
             </a>
 
             <a
@@ -150,9 +150,9 @@ export function SystemHero({
               rel="noopener noreferrer"
               aria-label="LinkedIn"
               title="LinkedIn — adityaprajapati13"
-              className="flex h-12 w-12 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary motion-reduce:transform-none motion-reduce:transition-none"
+              className="flex h-11 w-11 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary motion-reduce:transform-none motion-reduce:transition-none sm:h-12 sm:w-12"
             >
-              <FaLinkedin className="h-5 w-5" aria-hidden="true" />
+              <FaLinkedin className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />
             </a>
 
             <a
@@ -161,18 +161,18 @@ export function SystemHero({
               rel="noopener noreferrer"
               aria-label="LeetCode"
               title="LeetCode — adityapraja"
-              className="flex h-12 w-12 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary motion-reduce:transform-none motion-reduce:transition-none"
+              className="flex h-11 w-11 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary motion-reduce:transform-none motion-reduce:transition-none sm:h-12 sm:w-12"
             >
-              <SiLeetcode className="h-5 w-5" aria-hidden="true" />
+              <SiLeetcode className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />
             </a>
 
             <a
               href={`mailto:${PROFILE.email}`}
               aria-label={`Email ${PROFILE.email}`}
               title={PROFILE.email}
-              className="flex h-12 w-12 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary motion-reduce:transform-none motion-reduce:transition-none"
+              className="flex h-11 w-11 items-center justify-center border border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary motion-reduce:transform-none motion-reduce:transition-none sm:h-12 sm:w-12"
             >
-              <MdMailOutline className="h-5 w-5" aria-hidden="true" />
+              <MdMailOutline className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />
             </a>
 
             {onOpenTerminal && (
@@ -187,7 +187,7 @@ export function SystemHero({
                     ? { duration: 0 }
                     : { type: "spring", stiffness: 500, damping: 28 }
                 }
-                className="group inline-flex h-12 cursor-pointer items-center gap-2 border border-primary/65 bg-primary/12 px-4 font-mono text-xs font-bold tracking-wider text-white uppercase transition-all hover:-translate-y-0.5 hover:border-primary hover:bg-primary hover:text-[#0A0A0C] motion-reduce:transform-none motion-reduce:transition-none"
+                className="group inline-flex h-11 cursor-pointer items-center gap-2 border border-primary/65 bg-primary/12 px-3.5 font-mono text-xs font-bold tracking-wider text-white uppercase transition-all hover:-translate-y-0.5 hover:border-primary hover:bg-primary hover:text-[#0A0A0C] motion-reduce:transform-none motion-reduce:transition-none sm:h-12 sm:px-4"
               >
                 <span className="text-primary transition-colors group-hover:text-[#0A0A0C]">
                   &gt;_

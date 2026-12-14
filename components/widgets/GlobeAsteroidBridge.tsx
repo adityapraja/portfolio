@@ -113,8 +113,8 @@ export function GlobeAsteroidBridge({
       if (reducedMotion) return 1;
       const span = Math.max(240, window.innerHeight * 0.55);
       const blast = Math.min(1, Math.max(0, (window.scrollY - 36) / span));
-      if (blast <= 0.025) return 0;
-      return Math.min(1, (blast - 0.025) / 0.975);
+      if (blast <= 0.1) return 0;
+      return Math.min(1, (blast - 0.1) / 0.9);
     };
 
     const spawnTrailSpark = (x: number, y: number, vx: number, vy: number) => {
@@ -212,13 +212,13 @@ export function GlobeAsteroidBridge({
       const origin = originRef.current;
       if (origin) {
         const syncedTarget =
-          origin.targetBlast <= 0.025
+          origin.targetBlast <= 0.1
             ? 0
-            : Math.min(1, (origin.targetBlast - 0.025) / 0.975);
+            : Math.min(1, (origin.targetBlast - 0.1) / 0.9);
         const syncedFlight =
-          origin.blast <= 0.025
+          origin.blast <= 0.1
             ? 0
-            : Math.min(1, (origin.blast - 0.025) / 0.975);
+            : Math.min(1, (origin.blast - 0.1) / 0.9);
         targetFlight = syncedTarget;
         flight = syncedFlight;
       } else {

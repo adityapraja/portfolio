@@ -24,10 +24,15 @@ export function Navbar({
   const reduceMotion = useReducedMotion() ?? false;
 
   return (
-    <nav
-      aria-label="Section navigation"
-      className="fixed top-4 left-1/2 z-50 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 transform-gpu items-center gap-0.5 overflow-x-auto border border-[#27272A] bg-[#0A0A0C]/85 p-1 backdrop-blur-md"
-    >
+    <>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 z-[45] h-20 bg-gradient-to-b from-[#0A0A0C]/90 via-[#0A0A0C]/45 to-transparent sm:h-24"
+      />
+      <nav
+        aria-label="Section navigation"
+        className="fixed top-4 left-1/2 z-50 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 transform-gpu items-center gap-0.5 overflow-x-auto border border-[#27272A] bg-[#0A0A0C]/85 p-1 backdrop-blur-md"
+      >
       {NAV_ITEMS.map((item) => {
         const isActive = activeId === item.id;
         return (
@@ -42,7 +47,7 @@ export function Navbar({
                 smoothScrollTo(item.id);
               }
             }}
-            className={`relative isolate shrink-0 px-3 py-1.5 font-display text-[11px] font-bold tracking-wider uppercase transition-colors sm:px-3.5 ${isActive ? "text-white" : "text-[#A1A1AA] hover:text-white"
+            className={`relative isolate shrink-0 px-2 py-1.5 font-display text-[10px] font-bold tracking-wider uppercase transition-colors sm:px-3.5 sm:text-[11px] ${isActive ? "text-white" : "text-[#A1A1AA] hover:text-white"
               }`}
             whileTap={reduceMotion ? undefined : { scale: 0.97 }}
             transition={
@@ -69,13 +74,13 @@ export function Navbar({
 
       {onOpenPalette && (
         <>
-          <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-[#27272A]" />
+          <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-[#27272A] sm:mx-1" />
           <motion.button
             type="button"
             onClick={onOpenPalette}
             aria-label="Open command palette"
             title="Open Command Palette (Ctrl+K)"
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 border border-[#27272A] bg-white/[0.02] px-2.5 py-1.5 font-mono text-[10px] font-semibold text-[#A1A1AA] transition-colors hover:border-primary hover:text-white"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 border border-[#27272A] bg-white/[0.02] px-2 py-1.5 font-mono text-[10px] font-semibold text-[#A1A1AA] transition-colors hover:border-primary hover:text-white sm:px-2.5"
             whileTap={reduceMotion ? undefined : { scale: 0.97 }}
             transition={
               reduceMotion
@@ -88,6 +93,7 @@ export function Navbar({
           </motion.button>
         </>
       )}
-    </nav>
+      </nav>
+    </>
   );
 }

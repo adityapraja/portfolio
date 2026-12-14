@@ -152,6 +152,16 @@ export function TechHalfGlobe({
   const reduceMotion = useReducedMotion() ?? false;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const catBackRef = useRef<SVGSVGElement | null>(null);
+  const catPawsRef = useRef<SVGSVGElement | null>(null);
+  const catActorRef = useRef<SVGGElement | null>(null);
+  const catHeadRef = useRef<SVGGElement | null>(null);
+  const catEyesRef = useRef<SVGGElement | null>(null);
+  const catEarRightRef = useRef<SVGGElement | null>(null);
+  const catTailRef = useRef<SVGGElement | null>(null);
+  const catBatPawRef = useRef<SVGGElement | null>(null);
+  const catRestPawRef = useRef<SVGGElement | null>(null);
+  const catSwipeArcRef = useRef<SVGPathElement | null>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const hoveredIdxRef = useRef<number | null>(null);
   const [hoveredName, setHoveredName] = useState<string | null>(null);
@@ -185,6 +195,9 @@ export function TechHalfGlobe({
 
     let yaw = 0.4;
     let speedScale = 1;
+    let catSpinBoost = 0;
+    let lastBatIdx = -1;
+    const mountTimeSec = performance.now() / 1000;
     let themeColors = getActiveThemePreset();
     const pointer = { active: false, nx: 0, ny: 0, sx: 0, sy: 0 };
     let targetBlast = 0;
@@ -192,29 +205,6 @@ export function TechHalfGlobe({
     let last = performance.now();
     let rafId = 0;
     let alive = true;
-
-    const DEBRIS = Array.from({ length: 44 }, (_, idx) => {
-      const seed = Math.sin(idx * 78.233 + 13.7) * 43758.5453;
-      const frac = seed - Math.floor(seed);
-      return {
-        angle: -Math.PI * 0.95 + ((idx + frac * 0.7) / 44) * Math.PI * 0.95 * 2 - Math.PI * 0.5,
-        dist: 0.65 + frac * 1.45,
-        lift: 20 + (idx % 6) * 14,
-        size: idx % 3 === 0 ? 3 : 2,
-        tone: idx % 3, // 0: primary, 1: accent, 2: white
-      };
-    });
-
-    const ICON_SCATTER = points.map((pt, idx) => {
-      const seed = Math.sin(idx * 45.164 + 7.31) * 19283.41;
-      const frac = seed - Math.floor(seed);
-      const baseAngle = Math.atan2(-pt.y, pt.x) + (frac - 0.5) * 0.85;
-      return {
-        dx: Math.cos(baseAngle) * (1.25 + (idx % 4) * 0.35),
-        dy: Math.sin(baseAngle) * (1.05 + (idx % 3) * 0.3) - 0.35,
-        rot: (idx % 2 === 0 ? 1 : -1) * (16 + (idx % 5) * 9),
-      };
-    });
 
     const syncScrollTarget = () => {
       const span = Math.max(240, window.innerHeight * 0.55);
@@ -230,9 +220,30 @@ export function TechHalfGlobe({
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
 
-      radius = Math.min(Math.min(width, 780) * 0.44, height * 0.72);
+      const isMobile = width < 480;
+      const maxHorizRadius = isMobile
+        ? width * 0.43
+        : Math.min(width, 760) * 0.42;
+      radius = Math.min(maxHorizRadius, height * 0.65);
       cx = width / 2;
-      cy = height * 0.76;
+      cy = height * (isMobile ? 0.84 : 0.78);
+
+      const vbX = -1.7;
+      const vbY = -1.55;
+      const vbW = 3.4;
+      const vbH = 1.95;
+      const svgLeft = `${(cx + vbX * radius).toFixed(1)}px`;
+      const svgTop = `${(cy + vbY * radius).toFixed(1)}px`;
+      const svgW = `${(vbW * radius).toFixed(1)}px`;
+      const svgH = `${(vbH * radius).toFixed(1)}px`;
+
+      for (const layer of [catBackRef.current, catPawsRef.current]) {
+        if (!layer) continue;
+        layer.style.left = svgLeft;
+        layer.style.top = svgTop;
+        layer.style.width = svgW;
+        layer.style.height = svgH;
+      }
     };
 
     const verticalFade = (sy: number) => {
@@ -247,26 +258,9 @@ export function TechHalfGlobe({
     const drawWireframe = (
       currentYaw: number,
       currentPitch: number,
-      nowSeconds: number,
-      currentBlast: number
+      nowSeconds: number
     ) => {
       if (!width || !height) return;
-      const b = reducedMotion ? 0 : currentBlast;
-      const bEase = 1 - Math.pow(1 - b, 2.2);
-      const fadeOut = Math.max(0, 1 - b * 0.95);
-      const blastShift = (sx: number, sy: number, seed: number) => {
-        if (bEase <= 0.001) return { ox: 0, oy: 0 };
-        const dx = sx - cx;
-        const dy = sy - cy;
-        const len = Math.hypot(dx, dy) || 1;
-        const jit = Math.sin(seed * 19.73) * 0.45;
-        const nx = dx / len + jit;
-        const ny = dy / len - 0.25 + Math.cos(seed * 11.31) * 0.35;
-        return {
-          ox: nx * radius * 1.15 * bEase,
-          oy: ny * radius * 0.95 * bEase - 26 * bEase,
-        };
-      };
 
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -281,16 +275,16 @@ export function TechHalfGlobe({
         const y1 = cy - Math.sin(a1) * radius;
         const x2 = cx + Math.cos(a2) * radius;
         const y2 = cy - Math.sin(a2) * radius;
-        const fade = verticalFade((y1 + y2) * 0.5) * fadeOut;
+        const fade = verticalFade((y1 + y2) * 0.5);
         if (fade <= 0.01) continue;
-        const sh = blastShift((x1 + x2) * 0.5, (y1 + y2) * 0.5, s + 1);
-        ctx.strokeStyle = `rgba(255, 255, 255, ${(0.16 * fade).toFixed(3)})`;
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${(0.34 * fade).toFixed(3)})`;
+        ctx.lineWidth = 1.75;
         ctx.beginPath();
-        ctx.moveTo(x1 + sh.ox, y1 + sh.oy);
-        ctx.lineTo(x2 + sh.ox, y2 + sh.oy);
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
         ctx.stroke();
       }
+      ctx.lineWidth = 1;
 
       // Meridians (12 vertical ribs extending smoothly past equator into soft fade)
       const meridians = 12;
@@ -322,16 +316,15 @@ export function TechHalfGlobe({
           const sy1 = cy - p1.y * radius;
           const sx2 = cx + p2.x * radius;
           const sy2 = cy - p2.y * radius;
-          const fade = verticalFade((sy1 + sy2) * 0.5) * fadeOut;
+          const fade = verticalFade((sy1 + sy2) * 0.5);
           if (fade <= 0.01) continue;
 
-          const sh = blastShift((sx1 + sx2) * 0.5, (sy1 + sy2) * 0.5, m * 17 + s);
           const depth = (p1.z + p2.z) * 0.5;
-          const baseAlpha = depth >= 0 ? 0.14 : 0.045;
+          const baseAlpha = depth >= 0 ? 0.21 : 0.075;
           ctx.strokeStyle = `rgba(255, 255, 255, ${(baseAlpha * fade).toFixed(3)})`;
           ctx.beginPath();
-          ctx.moveTo(sx1 + sh.ox, sy1 + sh.oy);
-          ctx.lineTo(sx2 + sh.ox, sy2 + sh.oy);
+          ctx.moveTo(sx1, sy1);
+          ctx.lineTo(sx2, sy2);
           ctx.stroke();
         }
       }
@@ -363,23 +356,22 @@ export function TechHalfGlobe({
           const sy1 = cy - p1.y * radius;
           const sx2 = cx + p2.x * radius;
           const sy2 = cy - p2.y * radius;
-          const fade = verticalFade((sy1 + sy2) * 0.5) * fadeOut;
+          const fade = verticalFade((sy1 + sy2) * 0.5);
           if (fade <= 0.01) continue;
 
-          const sh = blastShift((sx1 + sx2) * 0.5, (sy1 + sy2) * 0.5, li * 41 + s);
           const depth = (p1.z + p2.z) * 0.5;
           if (li === 1) {
             ctx.strokeStyle =
               depth >= 0
-                ? `rgba(${themeColors.primaryRgb}, ${(0.3 * fade).toFixed(3)})`
-                : `rgba(${themeColors.accentRgb}, ${(0.14 * fade).toFixed(3)})`;
+                ? `rgba(${themeColors.primaryRgb}, ${(0.42 * fade).toFixed(3)})`
+                : `rgba(${themeColors.accentRgb}, ${(0.21 * fade).toFixed(3)})`;
           } else {
-            const baseAlpha = depth >= 0 ? 0.12 : 0.04;
+            const baseAlpha = depth >= 0 ? 0.19 : 0.07;
             ctx.strokeStyle = `rgba(255, 255, 255, ${(baseAlpha * fade).toFixed(3)})`;
           }
           ctx.beginPath();
-          ctx.moveTo(sx1 + sh.ox, sy1 + sh.oy);
-          ctx.lineTo(sx2 + sh.ox, sy2 + sh.oy);
+          ctx.moveTo(sx1, sy1);
+          ctx.lineTo(sx2, sy2);
           ctx.stroke();
         }
       }
@@ -392,17 +384,11 @@ export function TechHalfGlobe({
           hoveredIdx !== null &&
           (arc.fromIdx === hoveredIdx || arc.toIdx === hoveredIdx);
 
-        const arcShift = blastShift(
-          cx + Math.cos(arcIdx * 1.4) * radius * 0.6,
-          cy - Math.abs(Math.sin(arcIdx * 1.1)) * radius * 0.5,
-          arcIdx * 29 + 5
-        );
-
         const projected = arc.samples.map((pt) => {
           const r = rotatePoint(pt.x, pt.y, pt.z, currentYaw, currentPitch);
-          const sx = cx + r.x * radius + arcShift.ox * 1.15;
-          const sy = cy - r.y * radius + arcShift.oy * 1.15;
-          return { sx, sy, z: r.z, fade: verticalFade(sy) * fadeOut };
+          const sx = cx + r.x * radius;
+          const sy = cy - r.y * radius;
+          return { sx, sy, z: r.z, fade: verticalFade(sy) };
         });
 
         // Base flight route curve
@@ -414,7 +400,7 @@ export function TechHalfGlobe({
           const depth = (p1.z + p2.z) * 0.5;
           const depthAlpha = depth >= 0 ? 1 : 0.32;
           const alpha =
-            (isHighlighted ? 0.52 : arc.accent ? 0.2 : 0.16) *
+            (isHighlighted ? 0.58 : arc.accent ? 0.28 : 0.22) *
             fade *
             depthAlpha;
           ctx.strokeStyle = isHighlighted
@@ -480,29 +466,14 @@ export function TechHalfGlobe({
         }
       }
 
-      // Radial explosion debris pixels bursting out while scrolling past hero
-      if (b > 0.015 && b < 0.99) {
-        const sparkAlpha = Math.sin(b * Math.PI) * 0.9;
-        for (const d of DEBRIS) {
-          const dist = radius * (0.25 + d.dist * bEase * 1.45);
-          const px = cx + Math.cos(d.angle) * dist;
-          const py = cy + Math.sin(d.angle) * dist * 0.85 - d.lift * bEase;
-          ctx.fillStyle =
-            d.tone === 0
-              ? `rgba(${themeColors.primaryRgb}, ${sparkAlpha.toFixed(3)})`
-              : d.tone === 1
-                ? `rgba(${themeColors.accentRgb}, ${sparkAlpha.toFixed(3)})`
-                : `rgba(255, 255, 255, ${(sparkAlpha * 0.75).toFixed(3)})`;
-          ctx.fillRect(px - d.size / 2, py - d.size / 2, d.size, d.size);
-        }
-      }
-
       ctx.restore();
     };
 
     const lastZ = new Array<number>(points.length).fill(-1);
     const asteroidIdx = points.findIndex((p) => p.name === asteroidIconName);
+    const ASTEROID_HANDOFF = 0.1;
     let lockedOrigin: { x: number; docY: number; size: number } | null = null;
+    const asteroidNorm = { x: 0.18, y: -0.78 };
 
     const updateIcons = (
       currentYaw: number,
@@ -510,7 +481,6 @@ export function TechHalfGlobe({
       currentBlast: number
     ) => {
       const b = reducedMotion ? 0 : currentBlast;
-      const bEase = 1 - Math.pow(1 - b, 2);
       const containerRect =
         asteroidOriginRef && asteroidIdx >= 0
           ? container.getBoundingClientRect()
@@ -528,8 +498,13 @@ export function TechHalfGlobe({
         const depthNorm = (r.z + 1) / 2; // 0 (back) .. 1 (front)
         const baseScale = 0.72 + depthNorm * 0.34;
 
+        if (isAsteroid) {
+          asteroidNorm.x = (baseSx - cx) / Math.max(1, radius);
+          asteroidNorm.y = (baseSy - cy) / Math.max(1, radius);
+        }
+
         if (isAsteroid && asteroidOriginRef && containerRect) {
-          if (b <= 0.025) {
+          if (b <= ASTEROID_HANDOFF) {
             lockedOrigin = null;
           } else if (!lockedOrigin) {
             lockedOrigin = {
@@ -554,30 +529,34 @@ export function TechHalfGlobe({
           };
         }
 
-        // Hand off asteroid icon to GlobeAsteroidBridge as soon as blast starts
-        if (isAsteroid && b > 0.025) {
+        // Hand off asteroid icon to GlobeAsteroidBridge right as cat paw strikes it
+        if (isAsteroid && b > ASTEROID_HANDOFF) {
           el.style.opacity = "0";
           el.style.pointerEvents = "none";
           continue;
         }
 
-        const scatter = ICON_SCATTER[i];
-        const sx = baseSx + scatter.dx * radius * bEase;
-        const sy = baseSy + scatter.dy * radius * bEase;
-        const rot = scatter.rot * bEase;
-
-        const isHovered = hoveredIdxRef.current === i && b < 0.15;
+        const isHovered = hoveredIdxRef.current === i;
         const vFade = verticalFade(baseSy);
 
-        const scale = (isHovered ? 1.14 : baseScale) * (1 - bEase * 0.32);
+        const isStrikeImpact =
+          isAsteroid && b > ASTEROID_HANDOFF * 0.65 && b <= ASTEROID_HANDOFF;
+        const scale = isStrikeImpact ? 1.18 : isHovered ? 1.14 : baseScale;
         const opacity =
-          (isHovered ? 1 : (0.24 + depthNorm * 0.76) * Math.max(0.25, vFade)) *
-          Math.max(0, 1 - b * 0.92);
-        const zIndex = isHovered ? 40 : Math.round(depthNorm * 25) + 5;
+          isHovered || isStrikeImpact
+            ? 1
+            : (0.24 + depthNorm * 0.76) * Math.max(0.25, vFade);
+        const zIndex =
+          isHovered || isStrikeImpact ? 40 : Math.round(depthNorm * 25) + 5;
 
-        el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${rot.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+        el.style.borderColor = isStrikeImpact ? "var(--primary)" : "";
+        el.style.boxShadow = isStrikeImpact
+          ? `0 0 18px rgba(${themeColors.primaryRgb}, 0.72)`
+          : "";
+
+        el.style.transform = `translate3d(${baseSx.toFixed(1)}px, ${baseSy.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
         el.style.opacity = opacity.toFixed(3);
-        el.style.pointerEvents = b > 0.45 ? "none" : "auto";
+        el.style.pointerEvents = "auto";
         if (lastZ[i] !== zIndex) {
           lastZ[i] = zIndex;
           el.style.zIndex = String(zIndex);
@@ -586,6 +565,187 @@ export function TechHalfGlobe({
     };
 
     let visible = true;
+
+    const updateCat = (nowSeconds: number, currentBlast: number) => {
+      const b = reducedMotion ? 0 : currentBlast;
+      const px = reducedMotion ? 0 : pointer.sx;
+      const py = reducedMotion ? 0 : pointer.sy;
+      const age = Math.max(0, nowSeconds - mountTimeSec);
+
+      // 1. Arrival entrance ("comes"): cat peeks & pads in behind the dome
+      const enterRaw = reducedMotion ? 1 : Math.min(1, Math.max(0, (age - 0.18) / 0.85));
+      const enterEase = 1 - Math.pow(1 - enterRaw, 3);
+      const arriveX = (1 - enterEase) * 0.34;
+      const arriveY = (1 - enterEase) * 0.48;
+
+      // 2. Idle globe-spin bat vs. Scroll-triggered strike on the asteroid icon
+      let batX = 0;
+      let batY = 0;
+      let batRot = 0;
+      let headLeanX = 0;
+      let headLeanY = 0;
+      let headTilt = 0;
+      let swipeOpacity = 0;
+      let swipeD = "M 0.42 -0.89 Q 0.04 -1.04 -0.34 -0.89";
+      let earTwitch = 0;
+      let eyeFocusX = 0;
+      let eyeFocusY = 0;
+
+      if (!reducedMotion && b > 0.004) {
+        // Scroll strike: paw aims directly at the Docker icon and bats it off as an asteroid
+        const goalX = asteroidNorm.x - 0.38;
+        const goalY = asteroidNorm.y + 0.88;
+        const windX = goalX + 0.22;
+        const windY = goalY - 0.16;
+
+        if (b <= ASTEROID_HANDOFF) {
+          const p = b / ASTEROID_HANDOFF;
+          if (p < 0.45) {
+            const t = p / 0.45;
+            const e = t * t * (3 - 2 * t);
+            batX = windX * e;
+            batY = windY * e;
+            batRot = -28 * e;
+            headLeanX = (asteroidNorm.x - 0.12) * 0.08 * e;
+            headLeanY = -0.02 * e;
+            headTilt = -5 * e;
+          } else {
+            const t = (p - 0.45) / 0.55;
+            const e = t * t * (2 - t * 0.35);
+            const clapped = Math.min(1, e);
+            batX = windX + (goalX - windX) * clapped;
+            batY = windY + (goalY - windY) * clapped;
+            batRot = -28 + 52 * clapped;
+            headLeanX = (asteroidNorm.x - 0.12) * 0.12;
+            headLeanY = 0.02 * clapped;
+            headTilt = -5 + 8 * clapped;
+            swipeOpacity = Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.85) * 0.95;
+          }
+        } else if (b <= ASTEROID_HANDOFF + 0.22) {
+          // Follow-through swipe just past icon
+          const after = (b - ASTEROID_HANDOFF) / 0.22;
+          const e = 1 - Math.pow(1 - after, 2.2);
+          batX = goalX - 0.16 * e;
+          batY = goalY + 0.08 * e;
+          batRot = 24 - 12 * e;
+          headLeanX = (asteroidNorm.x - 0.12) * 0.12 * (1 - after * 0.4);
+          headLeanY = 0.03 * (1 - after);
+          swipeOpacity = Math.max(0, (1 - after * 1.8) * 0.85);
+        } else {
+          // Smoothly retract paw back to resting perch while intact globe keeps spinning
+          const ret = Math.min(1, (b - (ASTEROID_HANDOFF + 0.22)) / 0.3);
+          const e = ret * ret * (3 - 2 * ret);
+          batX = (goalX - 0.16) * (1 - e);
+          batY = (goalY + 0.08) * (1 - e);
+          batRot = 12 * (1 - e);
+          headLeanX = (asteroidNorm.x - 0.12) * 0.072 * (1 - e);
+          swipeOpacity = 0;
+        }
+
+        eyeFocusX = Math.max(-0.04, Math.min(0.04, (asteroidNorm.x - 0.12) * 0.06));
+        eyeFocusY = Math.max(-0.02, Math.min(0.03, (asteroidNorm.y + 1.05) * 0.04));
+
+        const sx = (0.38 + windX).toFixed(3);
+        const sy = (-0.88 + windY).toFixed(3);
+        const mx = (asteroidNorm.x + 0.08).toFixed(3);
+        const my = (asteroidNorm.y - 0.12).toFixed(3);
+        const ex = (asteroidNorm.x - 0.14).toFixed(3);
+        const ey = (asteroidNorm.y + 0.07).toFixed(3);
+        swipeD = `M ${sx} ${sy} Q ${mx} ${my} ${ex} ${ey}`;
+      } else if (!reducedMotion && age >= 1.15) {
+        const elapsed = age - 1.15;
+        const cycleLen = 5.2;
+        const cycleIdx = Math.floor(elapsed / cycleLen);
+        const c = elapsed % cycleLen;
+
+        if (c < 0.32) {
+          const t = c / 0.32;
+          const e = t * t * (3 - 2 * t);
+          batX = 0.08 * e;
+          batY = -0.14 * e;
+          batRot = -22 * e;
+          headLeanX = -0.02 * e;
+          headLeanY = -0.02 * e;
+          headTilt = -4 * e;
+        } else if (c < 0.68) {
+          const t = (c - 0.32) / 0.36;
+          const e = 1 - Math.pow(1 - t, 2.4);
+          batX = 0.08 - 0.72 * e;
+          batY = -0.14 + 0.09 * Math.sin(Math.PI * t);
+          batRot = -22 + 48 * e;
+          headLeanX = -0.02 - 0.06 * e;
+          headLeanY = 0.02 * Math.sin(Math.PI * t);
+          headTilt = -4 - 5 * e;
+          swipeOpacity = Math.sin(Math.PI * Math.min(1, t * 1.1)) * 0.85;
+
+          if (c >= 0.4 && lastBatIdx !== cycleIdx) {
+            lastBatIdx = cycleIdx;
+            catSpinBoost += 2.15;
+          }
+        } else if (c < 1.25) {
+          const t = (c - 0.68) / 0.57;
+          const e = 1 - Math.pow(1 - t, 3);
+          batX = -0.64 * (1 - e);
+          batY = 0;
+          batRot = 26 * (1 - e);
+          headLeanX = -0.08 * (1 - e);
+          headTilt = -9 * (1 - e);
+          swipeOpacity = Math.max(0, (1 - t * 2.2) * 0.45);
+        } else if (c > 2.9 && c < 3.22) {
+          earTwitch = Math.sin(((c - 2.9) / 0.32) * Math.PI) * 14;
+        }
+      }
+
+      const tailSway = reducedMotion ? 0 : Math.sin(nowSeconds * 2.05) * 9;
+      const breath = reducedMotion ? 0 : Math.sin(nowSeconds * 1.6);
+
+      if (catBackRef.current) {
+        catBackRef.current.style.opacity = (0.58 * enterEase).toFixed(3);
+      }
+      if (catPawsRef.current) {
+        catPawsRef.current.style.opacity = (0.88 * enterEase).toFixed(3);
+      }
+
+      catActorRef.current?.setAttribute(
+        "transform",
+        `translate(${arriveX.toFixed(4)} ${arriveY.toFixed(4)})`
+      );
+
+      catHeadRef.current?.setAttribute(
+        "transform",
+        `translate(${(headLeanX + px * 0.028).toFixed(4)} ${(headLeanY + py * 0.014 + breath * 0.008).toFixed(4)}) rotate(${(headTilt + px * 2.2).toFixed(2)} 0.12 -1.04)`
+      );
+
+      catEyesRef.current?.setAttribute(
+        "transform",
+        `translate(${(px * 0.018 + eyeFocusX + headLeanX * 0.25).toFixed(4)} ${(py * 0.014 + eyeFocusY + 0.006).toFixed(4)})`
+      );
+
+      catEarRightRef.current?.setAttribute(
+        "transform",
+        `rotate(${earTwitch.toFixed(2)} 0.315 -1.245)`
+      );
+
+      catTailRef.current?.setAttribute(
+        "transform",
+        `rotate(${(tailSway + px * 4).toFixed(2)} 0.74 -0.68)`
+      );
+
+      catRestPawRef.current?.setAttribute(
+        "transform",
+        `translate(${(arriveX + px * 0.015).toFixed(4)} ${(arriveY + breath * 0.01).toFixed(4)})`
+      );
+
+      catBatPawRef.current?.setAttribute(
+        "transform",
+        `translate(${(arriveX + batX + px * 0.015).toFixed(4)} ${(arriveY + batY + breath * 0.012).toFixed(4)}) rotate(${batRot.toFixed(2)} 0.38 -0.88)`
+      );
+
+      if (catSwipeArcRef.current) {
+        catSwipeArcRef.current.setAttribute("d", swipeD);
+        catSwipeArcRef.current.style.opacity = swipeOpacity.toFixed(3);
+      }
+    };
 
     const startLoop = () => {
       const blastPending = Math.abs(targetBlast - blast) >= 0.001;
@@ -610,14 +770,17 @@ export function TechHalfGlobe({
       pointer.sy += (pointer.ny - pointer.sy) * Math.min(1, dt * 6);
 
       if (!reducedMotion) {
-        yaw += dt * 0.26 * speedScale;
+        catSpinBoost *= Math.exp(-dt * 2.1);
+        if (catSpinBoost < 0.002) catSpinBoost = 0;
+        yaw += dt * (0.26 * speedScale + catSpinBoost * speedScale);
       }
 
       const activeYaw = yaw + pointer.sx * 0.35;
       const activePitch = 0.18 + pointer.sy * 0.12;
 
-      drawWireframe(activeYaw, activePitch, now / 1000, blast);
+      drawWireframe(activeYaw, activePitch, now / 1000);
       updateIcons(activeYaw, activePitch, blast);
+      updateCat(now / 1000, blast);
 
       if (visible || Math.abs(targetBlast - blast) >= 0.001) {
         rafId = requestAnimationFrame(frame);
@@ -632,8 +795,9 @@ export function TechHalfGlobe({
       if (!rafId) {
         const activeYaw = yaw + pointer.sx * 0.35;
         const activePitch = 0.18 + pointer.sy * 0.12;
-        drawWireframe(activeYaw, activePitch, performance.now() / 1000, blast);
+        drawWireframe(activeYaw, activePitch, performance.now() / 1000);
         updateIcons(activeYaw, activePitch, blast);
+        updateCat(performance.now() / 1000, blast);
       }
     });
     observer.observe(container);
@@ -706,13 +870,190 @@ export function TechHalfGlobe({
     <div className="relative flex w-full flex-col items-center">
       <div
         ref={containerRef}
-        className="relative h-[320px] w-full max-w-5xl sm:h-[400px] lg:h-[430px]"
+        className="relative h-[275px] w-full max-w-5xl sm:h-[400px] lg:h-[430px]"
       >
+        {/* Minimal Geometric Cat Peeking Behind the Globe */}
+        <svg
+          ref={catBackRef}
+          aria-hidden="true"
+          viewBox="-1.7 -1.55 3.4 1.95"
+          fill="none"
+          className="pointer-events-none absolute z-[2]"
+          style={{ left: 0, top: 0, width: 0, height: 0, opacity: 0 }}
+        >
+          <defs>
+            <mask id="cat-outside-globe-mask">
+              <rect x="-1.7" y="-1.55" width="3.4" height="1.95" fill="white" />
+              <circle cx="0" cy="0" r="1.005" fill="black" />
+            </mask>
+          </defs>
+
+          <g mask="url(#cat-outside-globe-mask)">
+            <g ref={catActorRef}>
+              {/* Sharp geometric origami tail curving outside right flank */}
+              <g ref={catTailRef}>
+                <path
+                  d="M 0.78 -0.66 L 0.98 -0.74 L 1.09 -0.94 L 1.02 -1.18 L 1.12 -1.24"
+                  stroke="rgba(255,255,255,0.48)"
+                  strokeWidth="0.028"
+                  strokeLinecap="square"
+                  strokeLinejoin="miter"
+                />
+                <path
+                  d="M 0.78 -0.66 L 0.98 -0.74 L 1.09 -0.94 L 1.02 -1.18 L 1.12 -1.24"
+                  stroke="#0A0A0D"
+                  strokeWidth="0.014"
+                  strokeLinecap="square"
+                  strokeLinejoin="miter"
+                />
+                <polygon
+                  points="1.10,-1.27 1.16,-1.25 1.14,-1.20 1.08,-1.22"
+                  fill="var(--primary)"
+                />
+              </g>
+
+              {/* Low-poly Origami Cat Head peeking above the globe */}
+              <g ref={catHeadRef}>
+                {/* Unified seamless head fill (no overlapping border across face) */}
+                <polygon
+                  points="-0.16,-0.88 -0.25,-1.08 -0.17,-1.22 -0.20,-1.44 0.02,-1.27 0.22,-1.27 0.41,-1.22 0.49,-1.08 0.40,-0.88"
+                  fill="#0A0A0D"
+                />
+                {/* Outer head contour strokes (left cheek/ear, top brow, right cheek) */}
+                <path
+                  d="M -0.16 -0.88 L -0.25 -1.08 L -0.17 -1.22 L -0.20 -1.44 L 0.02 -1.27 L 0.22 -1.27 M 0.41 -1.22 L 0.49 -1.08 L 0.40 -0.88"
+                  stroke="rgba(255,255,255,0.52)"
+                  strokeWidth="0.011"
+                  strokeLinejoin="miter"
+                  strokeLinecap="square"
+                />
+                {/* Subtle forehead & cheek origami crease accents (clear of eyes) */}
+                <path
+                  d="M 0.02 -1.27 L 0.12 -1.19 L 0.22 -1.27 M -0.25 -1.08 L -0.13 -1.06 M 0.49 -1.08 L 0.37 -1.06"
+                  stroke="rgba(var(--accent-rgb, 117, 106, 159), 0.3)"
+                  strokeWidth="0.007"
+                />
+                {/* Left ear inner triangle */}
+                <polygon
+                  points="-0.14,-1.23 -0.16,-1.37 -0.02,-1.28"
+                  fill="rgba(var(--accent-rgb, 117, 106, 159), 0.26)"
+                  stroke="var(--accent)"
+                  strokeWidth="0.007"
+                />
+
+                {/* Right ear (only outer ear edges stroked so twitch leaves zero face seam) */}
+                <g ref={catEarRightRef}>
+                  <polygon
+                    points="0.21,-1.26 0.44,-1.44 0.41,-1.21 0.31,-1.18"
+                    fill="#0A0A0D"
+                  />
+                  <path
+                    d="M 0.22 -1.27 L 0.44 -1.44 L 0.41 -1.22"
+                    stroke="rgba(255,255,255,0.52)"
+                    strokeWidth="0.011"
+                    strokeLinejoin="miter"
+                    strokeLinecap="square"
+                  />
+                  <polygon
+                    points="0.26,-1.28 0.40,-1.37 0.38,-1.23"
+                    fill="rgba(var(--primary-rgb, 255, 90, 54), 0.26)"
+                    stroke="var(--primary)"
+                    strokeWidth="0.007"
+                  />
+                </g>
+
+                {/* Slanted cool origami cat eyes + nose + crisp whiskers */}
+                <g ref={catEyesRef}>
+                  {/* Left & Right slanted cat eyes */}
+                  <polygon
+                    points="-0.06,-1.135 0.055,-1.098 0.02,-1.062 -0.055,-1.088"
+                    fill="var(--primary)"
+                    fillOpacity="0.92"
+                    stroke="rgba(255,255,255,0.75)"
+                    strokeWidth="0.007"
+                  />
+                  <polygon
+                    points="0.30,-1.135 0.185,-1.098 0.22,-1.062 0.295,-1.088"
+                    fill="var(--primary)"
+                    fillOpacity="0.92"
+                    stroke="rgba(255,255,255,0.75)"
+                    strokeWidth="0.007"
+                  />
+                  {/* Tiny white pinpoint eye glints */}
+                  <rect x="-0.015" y="-1.112" width="0.014" height="0.014" fill="#FFFFFF" />
+                  <rect x="0.242" y="-1.112" width="0.014" height="0.014" fill="#FFFFFF" />
+
+                  {/* Sharp diamond nose */}
+                  <polygon
+                    points="0.095,-1.035 0.145,-1.035 0.12,-1.005"
+                    fill="#FFFFFF"
+                    fillOpacity="0.88"
+                  />
+
+                  {/* Crisp diagonal whisker lines */}
+                  <line x1="-0.12" y1="-1.065" x2="-0.31" y2="-1.10" stroke="rgba(255,255,255,0.38)" strokeWidth="0.006" />
+                  <line x1="-0.12" y1="-1.035" x2="-0.33" y2="-1.045" stroke="rgba(255,255,255,0.28)" strokeWidth="0.006" />
+                  <line x1="0.36" y1="-1.065" x2="0.55" y2="-1.10" stroke="rgba(255,255,255,0.38)" strokeWidth="0.006" />
+                  <line x1="0.36" y1="-1.035" x2="0.57" y2="-1.045" stroke="rgba(255,255,255,0.28)" strokeWidth="0.006" />
+                </g>
+              </g>
+            </g>
+          </g>
+        </svg>
+
         <canvas
           ref={canvasRef}
           aria-hidden="true"
-          className="pointer-events-none block h-full w-full"
+          className="pointer-events-none relative z-[10] block h-full w-full"
         />
+
+        {/* Faceted Origami Cat Paws Over the Globe + Spin Swipe Streak */}
+        <svg
+          ref={catPawsRef}
+          aria-hidden="true"
+          viewBox="-1.7 -1.55 3.4 1.95"
+          fill="none"
+          className="pointer-events-none absolute z-[28]"
+          style={{ left: 0, top: 0, width: 0, height: 0, opacity: 0 }}
+        >
+          {/* Glowing double swipe arc when paw bats the globe */}
+          <path
+            ref={catSwipeArcRef}
+            d="M 0.42 -0.89 Q 0.04 -1.04 -0.34 -0.89"
+            stroke="var(--primary)"
+            strokeWidth="0.016"
+            strokeDasharray="0.09 0.04"
+            style={{ opacity: 0 }}
+          />
+
+          {/* Left Faceted Resting Paw */}
+          <g ref={catRestPawRef}>
+            <polygon
+              points="-0.31,-0.96 -0.29,-0.87 -0.20,-0.84 -0.11,-0.87 -0.12,-0.97"
+              fill="#0A0A0D"
+              stroke="rgba(255,255,255,0.56)"
+              strokeWidth="0.011"
+              strokeLinejoin="miter"
+            />
+            <line x1="-0.25" y1="-0.855" x2="-0.25" y2="-0.90" stroke="var(--accent)" strokeWidth="0.011" />
+            <line x1="-0.205" y1="-0.845" x2="-0.205" y2="-0.895" stroke="var(--accent)" strokeWidth="0.011" />
+            <line x1="-0.16" y1="-0.855" x2="-0.16" y2="-0.90" stroke="var(--accent)" strokeWidth="0.011" />
+          </g>
+
+          {/* Right Faceted Batting Paw */}
+          <g ref={catBatPawRef}>
+            <polygon
+              points="0.30,-0.98 0.27,-0.87 0.38,-0.81 0.50,-0.86 0.47,-0.98"
+              fill="#0A0A0D"
+              stroke="rgba(255,255,255,0.68)"
+              strokeWidth="0.012"
+              strokeLinejoin="miter"
+            />
+            <line x1="0.33" y1="-0.835" x2="0.33" y2="-0.895" stroke="var(--primary)" strokeWidth="0.012" />
+            <line x1="0.385" y1="-0.818" x2="0.385" y2="-0.885" stroke="var(--primary)" strokeWidth="0.012" />
+            <line x1="0.44" y1="-0.835" x2="0.44" y2="-0.895" stroke="var(--primary)" strokeWidth="0.012" />
+          </g>
+        </svg>
 
         {/* 3D Projected Technology Icon Nodes */}
         {points.map((pt, idx) => {
@@ -743,7 +1084,7 @@ export function TechHalfGlobe({
               }}
               onClick={() => onSelectSkill?.(pt.name)}
               style={{ left: 0, top: 0, willChange: "transform, opacity" }}
-              className={`group absolute flex h-10 w-10 cursor-pointer items-center justify-center border transition-colors ${
+              className={`group absolute flex h-8 w-8 cursor-pointer items-center justify-center border transition-colors sm:h-10 sm:w-10 ${
                 isHovered
                   ? "border-primary bg-[#0A0A0C] text-primary shadow-[0_0_16px_rgba(var(--primary-rgb,255,90,54),0.35)]"
                   : "border-[#27272A] bg-[#0A0A0C]/90 text-white hover:border-primary"
@@ -757,7 +1098,7 @@ export function TechHalfGlobe({
                     : { type: "spring", stiffness: 500, damping: 28 }
                 }
               >
-                <TechIcon name={pt.name} className="h-[18px] w-[18px]" />
+                <TechIcon name={pt.name} className="h-3.5 w-3.5 sm:h-[18px] sm:w-[18px]" />
               </motion.span>
 
               {isHovered && (

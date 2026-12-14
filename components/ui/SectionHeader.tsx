@@ -55,7 +55,7 @@ export function SectionHeader({
     >
       <h2
         id={id}
-        className="inline-flex flex-wrap items-baseline justify-center gap-x-2.5 font-display text-2xl font-bold tracking-tight text-white sm:text-4xl"
+        className="inline-flex flex-wrap items-baseline justify-center gap-x-2 font-display text-xl font-bold tracking-tight text-white sm:gap-x-2.5 sm:text-4xl"
       >
         <span className="text-[#A1A1AA]">adityapraja</span>
         <span className="text-primary">$</span>

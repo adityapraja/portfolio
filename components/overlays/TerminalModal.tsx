@@ -269,6 +269,7 @@ function TerminalDialog({
           tone: (i < 4 ? "heading" : "accent") as LineTone,
           text: `${line}   ${specs[i] ?? ""}`,
         })),
+        { tone: "muted", text: "                 i use arch btw" },
       ]);
       return;
     }
@@ -490,6 +491,11 @@ function TerminalDialog({
       return;
     }
 
+    if (base === "arch" || base === "btw") {
+      pushOutput(trimmed, [{ tone: "accent", text: "i use arch btw" }]);
+      return;
+    }
+
     pushOutput(trimmed, [
       {
         tone: "error",
@@ -579,15 +585,15 @@ function TerminalDialog({
           e.stopPropagation();
           inputRef.current?.focus();
         }}
-        className="flex h-[min(82dvh,640px)] w-full max-w-4xl flex-col border border-[#27272A] bg-[#0A0A0C] font-mono shadow-[0_24px_90px_rgba(0,0,0,0.95)]"
+        className="flex h-[min(86dvh,640px)] w-full max-w-4xl flex-col border border-[#27272A] bg-[#0A0A0C] font-mono shadow-[0_24px_90px_rgba(0,0,0,0.95)]"
       >
         {/* Top TUI Titlebar */}
-        <div className="flex items-center justify-between gap-2 border-b border-[#27272A] bg-white/[0.02] px-4 py-2 text-[11px] font-semibold">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="bg-primary px-2 py-0.5 font-bold text-[#0A0A0C]">
+        <div className="flex items-center justify-between gap-2 border-b border-[#27272A] bg-white/[0.02] px-3 py-2 text-[11px] font-semibold sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="shrink-0 bg-primary px-2 py-0.5 font-bold text-[#0A0A0C]">
               TUI // zsh
             </span>
-            <span className="text-white">adityapraja@linux:~/portfolio</span>
+            <span className="truncate text-white">adityapraja@linux:~/portfolio</span>
           </div>
           <motion.button
             type="button"
@@ -598,15 +604,15 @@ function TerminalDialog({
                 ? { duration: 0 }
                 : { type: "spring", stiffness: 500, damping: 28 }
             }
-            className="cursor-pointer border border-[#27272A] px-2.5 py-0.5 text-[10px] text-[#A1A1AA] transition-colors hover:border-primary hover:text-white"
+            className="shrink-0 cursor-pointer border border-[#27272A] px-2.5 py-0.5 text-[10px] text-[#A1A1AA] transition-colors hover:border-primary hover:text-white"
           >
             EXIT [ESC]
           </motion.button>
         </div>
 
         {/* TUI Status Bar + Quick Command Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-[#27272A] bg-white/[0.01] px-4 py-2 text-[10px]">
-          <span className="mr-1 font-semibold text-[#A1A1AA] uppercase">
+        <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto border-b border-[#27272A] bg-white/[0.01] px-3 py-2 text-[10px] sm:flex-wrap sm:px-4">
+          <span className="mr-1 shrink-0 font-semibold text-[#A1A1AA] uppercase">
             run:
           </span>
           {QUICK_COMMANDS.map((cmd) => (
@@ -624,7 +630,7 @@ function TerminalDialog({
                   ? { duration: 0 }
                   : { type: "spring", stiffness: 500, damping: 28 }
               }
-              className="cursor-pointer border border-[#27272A] bg-[#0A0A0C] px-2 py-0.5 font-semibold text-zinc-200 transition-colors hover:border-primary hover:text-primary"
+              className="shrink-0 cursor-pointer border border-[#27272A] bg-[#0A0A0C] px-2 py-0.5 font-semibold text-zinc-200 transition-colors hover:border-primary hover:text-primary"
             >
               {cmd}
             </motion.button>

@@ -262,24 +262,24 @@ export function StatsSection() {
             </span>
           </div>
 
-          <div className="space-y-5 p-5">
+          <div className="space-y-5 p-4 sm:p-5">
             {/* Key Counters */}
-            <div className="grid grid-cols-3 gap-3 font-mono">
-              <div className="border border-[#27272A] bg-white/[0.015] p-3">
+            <div className="grid grid-cols-3 gap-2 font-mono sm:gap-3">
+              <div className="border border-[#27272A] bg-white/[0.015] p-2.5 sm:p-3">
                 <div className="text-[10px] text-[#A1A1AA] uppercase">Repos</div>
-                <div className="mt-1 font-display text-xl font-bold text-white tabular-nums">
+                <div className="mt-1 font-display text-lg font-bold text-white tabular-nums sm:text-xl">
                   {gh ? gh.publicRepos : "—"}
                 </div>
               </div>
-              <div className="border border-[#27272A] bg-white/[0.015] p-3">
+              <div className="border border-[#27272A] bg-white/[0.015] p-2.5 sm:p-3">
                 <div className="text-[10px] text-[#A1A1AA] uppercase">Stars</div>
-                <div className="mt-1 font-display text-xl font-bold text-primary tabular-nums">
+                <div className="mt-1 font-display text-lg font-bold text-primary tabular-nums sm:text-xl">
                   {gh ? gh.totalStars : "—"}
                 </div>
               </div>
-              <div className="border border-[#27272A] bg-white/[0.015] p-3">
-                <div className="text-[10px] text-[#A1A1AA] uppercase">Followers</div>
-                <div className="mt-1 font-display text-xl font-bold text-accent tabular-nums">
+              <div className="border border-[#27272A] bg-white/[0.015] p-2.5 sm:p-3">
+                <div className="truncate text-[10px] text-[#A1A1AA] uppercase">Followers</div>
+                <div className="mt-1 font-display text-lg font-bold text-accent tabular-nums sm:text-xl">
                   {gh ? gh.followers : "—"}
                 </div>
               </div>
@@ -404,15 +404,15 @@ export function StatsSection() {
             </span>
           </div>
 
-          <div className="space-y-5 p-5">
+          <div className="space-y-5 p-4 sm:p-5">
             {/* Total Solved + Rank Header */}
-            <div className="grid grid-cols-2 gap-3 font-mono">
-              <div className="border border-[#27272A] bg-white/[0.015] p-3">
+            <div className="grid grid-cols-2 gap-2.5 font-mono sm:gap-3">
+              <div className="border border-[#27272A] bg-white/[0.015] p-2.5 sm:p-3">
                 <div className="text-[10px] text-[#A1A1AA] uppercase">
                   Problems Solved
                 </div>
                 <div className="mt-1 flex items-baseline gap-1.5">
-                  <span className="font-display text-xl font-bold text-white tabular-nums">
+                  <span className="font-display text-lg font-bold text-white tabular-nums sm:text-xl">
                     {lc ? lc.solved.all : "—"}
                   </span>
                   {lc && (
@@ -423,11 +423,11 @@ export function StatsSection() {
                 </div>
               </div>
 
-              <div className="border border-[#27272A] bg-white/[0.015] p-3">
+              <div className="border border-[#27272A] bg-white/[0.015] p-2.5 sm:p-3">
                 <div className="text-[10px] text-[#A1A1AA] uppercase">
                   Global Rank
                 </div>
-                <div className="mt-1 font-display text-xl font-bold text-accent tabular-nums">
+                <div className="mt-1 truncate font-display text-lg font-bold text-accent tabular-nums sm:text-xl">
                   {lc?.ranking ? `#${lc.ranking.toLocaleString()}` : "—"}
                 </div>
               </div>

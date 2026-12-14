@@ -72,11 +72,13 @@ export function FastfetchCard() {
 
           <dl className="space-y-1.5">
             {SPECS.map((spec) => (
-              <div key={spec.key} className="flex flex-wrap items-baseline gap-x-2">
+              <div key={spec.key} className="flex items-baseline gap-x-2">
                 <dt className="w-16 shrink-0 text-accent">{spec.key}:</dt>
                 <dd
                   className={
-                    spec.accent ? "font-semibold text-primary" : "text-zinc-200"
+                    spec.accent
+                      ? "min-w-0 flex-1 break-words font-semibold text-primary"
+                      : "min-w-0 flex-1 break-words text-zinc-200"
                   }
                 >
                   {spec.value}
@@ -86,14 +88,19 @@ export function FastfetchCard() {
           </dl>
 
           {/* Terminal Color Swatches */}
-          <div className="flex items-center gap-1 pt-2" aria-hidden="true">
-            {PALETTE_SWATCHES.map((hex) => (
-              <span
-                key={hex}
-                className="h-3 w-5 border border-[#27272A]"
-                style={{ backgroundColor: hex }}
-              />
-            ))}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <div className="flex items-center gap-1" aria-hidden="true">
+              {PALETTE_SWATCHES.map((hex) => (
+                <span
+                  key={hex}
+                  className="h-3 w-5 border border-[#27272A]"
+                  style={{ backgroundColor: hex }}
+                />
+              ))}
+            </div>
+            <span className="text-[11px] text-[#71717A]">
+              i use arch btw
+            </span>
           </div>
         </div>
       </div>
