@@ -330,7 +330,7 @@ export const EXPERIENCE_ROLES: ExperienceRole[] = [
     role: "Deputy Head",
     scope: "National-Level Hackathon",
     summary:
-      "Led and managed the entire national-level hackathon end to end—coordinating organizing teams, schedules, technical operations, and event execution.",
+      "Led the national-level hackathon end to end—coordinating teams, schedules, and technical operations.",
     tags: ["Leadership", "Operations", "Team Management", "National Hackathon"],
     highlight: true,
   },
@@ -341,7 +341,7 @@ export const EXPERIENCE_ROLES: ExperienceRole[] = [
     role: "Technical Team Member",
     scope: "Design & Live Streaming",
     summary:
-      "Managed live streaming workflows and designed event branding, posters, and committee collateral for a national-level hackathon using Adobe Photoshop and Canva.",
+      "Managed live streaming workflows and designed event branding, posters, and collateral using Photoshop and Canva.",
     tags: ["Live Streaming", "Adobe Photoshop", "Canva", "Broadcast Ops"],
   },
   {
@@ -351,7 +351,7 @@ export const EXPERIENCE_ROLES: ExperienceRole[] = [
     role: "Technical Team Member",
     scope: "College Committee",
     summary:
-      "Designed posters, promotional visuals, and event collateral for committee activities using Adobe Photoshop and Canva.",
+      "Designed posters and promotional visuals for committee events using Adobe Photoshop and Canva.",
     tags: ["Photoshop", "Canva", "Visual Design", "CSI VCET"],
   },
 ];

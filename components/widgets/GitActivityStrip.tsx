@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 
 interface CommitEntry {
@@ -47,12 +47,18 @@ function formatRelativeDate(iso: string): string {
   return `${months}mo ago`;
 }
 
+let cachedCommits: CommitEntry[] | null = null;
+let cachedMode: "live" | "cached" | null = null;
+
 export function GitActivityStrip() {
   const reduceMotion = useReducedMotion() ?? false;
-  const [commits, setCommits] = useState<CommitEntry[]>(FALLBACK_LOGS);
-  const [sourceMode, setSourceMode] = useState<"syncing" | "live" | "cached">("syncing");
+  const [commits, setCommits] = useState<CommitEntry[]>(() => cachedCommits ?? FALLBACK_LOGS);
+  const [sourceMode, setSourceMode] = useState<"syncing" | "live" | "cached">(
+    () => cachedMode ?? "syncing"
+  );
 
   useEffect(() => {
+    if (cachedMode !== null) return;
     const controller = new AbortController();
 
     async function loadCommits() {
@@ -91,13 +97,17 @@ export function GitActivityStrip() {
           .slice(0, 4);
 
         if (merged.length > 0) {
+          cachedCommits = merged;
+          cachedMode = "live";
           setCommits(merged);
           setSourceMode("live");
         } else {
+          cachedMode = "cached";
           setSourceMode("cached");
         }
       } catch {
         if (!controller.signal.aborted) {
+          cachedMode = "cached";
           setSourceMode("cached");
         }
       }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { getActiveThemePreset, THEME_EVENT_NAME } from "@/lib/theme-presets";
 import { TechIcon } from "../ui/TechIcons";
 
@@ -69,7 +69,7 @@ export function TechAsteroidRain({
     let atmoGrad: CanvasGradient | null = null;
     let rafId = 0;
     let alive = true;
-    let visible = true;
+    let visible = false;
     let themeColors = getActiveThemePreset();
     let last = performance.now();
 
@@ -96,7 +96,15 @@ export function TechAsteroidRain({
 
     const measure = () => {
       const rect = container.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
+      if (rect.width <= 0 || rect.height <= 0) {
+        width = 0;
+        height = 0;
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        return;
+      }
       width = rect.width;
       height = rect.height;
       dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -258,14 +266,14 @@ export function TechAsteroidRain({
     };
 
     const startLoop = () => {
-      if (!alive || rafId || !visible || document.hidden) return;
+      if (!alive || rafId || !visible || document.hidden || !width || !height) return;
       last = performance.now();
       rafId = requestAnimationFrame(tick);
     };
 
     const tick = (now: number) => {
       rafId = 0;
-      if (!alive || !visible || document.hidden) return;
+      if (!alive || !visible || document.hidden || !width || !height) return;
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
       drawFrame(dt);
@@ -279,20 +287,21 @@ export function TechAsteroidRain({
     const observer = new ResizeObserver(() => {
       measure();
       drawFrame(0);
+      if (visible && !reducedMotion) startLoop();
     });
     observer.observe(container);
 
     const visibilityObserver = new IntersectionObserver(
       ([entry]) => {
-        visible = entry?.isIntersecting ?? true;
-        if (visible) startLoop();
+        visible = entry?.isIntersecting ?? false;
+        if (visible && !reducedMotion) startLoop();
       },
       { threshold: 0.01 }
     );
     visibilityObserver.observe(container);
 
     const onVisibilityChange = () => {
-      if (!document.hidden) startLoop();
+      if (!document.hidden && !reducedMotion) startLoop();
     };
     const onThemeChange = () => {
       themeColors = getActiveThemePreset();
@@ -309,8 +318,6 @@ export function TechAsteroidRain({
       }
     };
     motionQuery.addEventListener("change", onMotionChange);
-
-    if (!reducedMotion) startLoop();
 
     return () => {
       alive = false;

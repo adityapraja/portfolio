@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import LogoLoop from "../ui/LogoLoop";
 import { SectionHeader } from "../ui/SectionHeader";
 import { TechIcon } from "../ui/TechIcons";

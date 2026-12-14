@@ -1,12 +1,30 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { PROFILE } from "@/lib/portfolio-data";
 import { copyToClipboard } from "@/lib/clipboard";
 import { SectionHeader } from "../ui/SectionHeader";
 
 const TOPICS = ["Internship / Role", "Collaboration", "General"] as const;
+
+type HopState = "wait" | "active" | "ok" | "fallback" | "err";
+
+interface TraceHop {
+  hop: string;
+  target: string;
+  note: string;
+  state: HopState;
+}
+
+function buildInitialHops(email: string): TraceHop[] {
+  return [
+    { hop: "01", target: "browser", note: "validate & sanitize payload", state: "ok" },
+    { hop: "02", target: "tls-edge", note: "POST /api/contact [tls 1.3]", state: "active" },
+    { hop: "03", target: "relay", note: "smtp / web3forms dispatch", state: "wait" },
+    { hop: "04", target: email, note: "awaiting delivery ack", state: "wait" },
+  ];
+}
 
 export function ContactSection() {
   const reduceMotion = useReducedMotion() ?? false;
@@ -20,11 +38,34 @@ export function ContactSection() {
   >("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const [traceHops, setTraceHops] = useState<TraceHop[] | null>(null);
+  const copyTimerRef = useRef<number>(0);
+  const traceTimersRef = useRef<number[]>([]);
+
+  const clearTraceTimers = () => {
+    for (const id of traceTimersRef.current) window.clearTimeout(id);
+    traceTimersRef.current = [];
+  };
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      clearTraceTimers();
+    };
+  }, []);
+
+  const resetFeedback = () => {
+    if (status !== "idle") {
+      setStatus("idle");
+      setTraceHops(null);
+    }
+  };
 
   const handleCopy = async () => {
     if (await copyToClipboard(PROFILE.email)) {
       setCopiedEmail(true);
-      setTimeout(() => setCopiedEmail(false), 1800);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedEmail(false), 1800);
     } else {
       window.location.href = `mailto:${PROFILE.email}`;
     }
@@ -39,17 +80,43 @@ export function ContactSection() {
     if (!trimmedName || !trimmedEmail || !trimmedMsg) {
       setStatus("error");
       setErrorMsg("Please fill out your name, email, and message.");
+      setTraceHops([
+        { hop: "01", target: "browser", note: "missing required fields [400]", state: "err" },
+      ]);
       return;
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       setStatus("error");
       setErrorMsg("Please enter a valid email address.");
+      setTraceHops([
+        { hop: "01", target: "browser", note: "invalid email syntax [400]", state: "err" },
+      ]);
       return;
     }
 
+    clearTraceTimers();
     setStatus("sending");
     setErrorMsg("");
+    setTraceHops(buildInitialHops(PROFILE.email));
+
+    if (!reduceMotion) {
+      traceTimersRef.current.push(
+        window.setTimeout(() => {
+          setTraceHops((prev) =>
+            prev
+              ? prev.map((h, i) =>
+                  i === 1
+                    ? { ...h, state: "ok" }
+                    : i === 2
+                      ? { ...h, state: "active" }
+                      : h
+                )
+              : prev
+          );
+        }, 160)
+      );
+    }
 
     try {
       const res = await fetch("/api/contact", {
@@ -67,16 +134,36 @@ export function ContactSection() {
       const data = (await res.json()) as {
         ok?: boolean;
         delivered?: boolean;
+        provider?: string;
         error?: string;
       };
 
+      clearTraceTimers();
+
       if (!res.ok || !data.ok) {
+        const err = data.error ?? "Unable to send message. Please try again.";
         setStatus("error");
-        setErrorMsg(data.error ?? "Unable to send message. Please try again.");
+        setErrorMsg(err);
+        setTraceHops([
+          { hop: "01", target: "browser", note: "payload verified", state: "ok" },
+          { hop: "02", target: "tls-edge", note: `POST /api/contact [${res.status}]`, state: "err" },
+          { hop: "03", target: "relay", note: err, state: "err" },
+        ]);
         return;
       }
 
       if (data.delivered) {
+        setTraceHops([
+          { hop: "01", target: "browser", note: "payload verified", state: "ok" },
+          { hop: "02", target: "tls-edge", note: "POST /api/contact [200 OK]", state: "ok" },
+          {
+            hop: "03",
+            target: data.provider ?? "relay",
+            note: "packet dispatched",
+            state: "ok",
+          },
+          { hop: "04", target: PROFILE.email, note: "delivered ✓", state: "ok" },
+        ]);
         setStatus("sent");
         setName("");
         setEmail("");
@@ -85,6 +172,7 @@ export function ContactSection() {
       }
     } catch {
       // Network/offline error falls back cleanly to mailto
+      clearTraceTimers();
     }
 
     const subject = `[Portfolio · ${topic}] Message from ${trimmedName}`;
@@ -96,6 +184,12 @@ export function ContactSection() {
     )}&body=${encodeURIComponent(body)}`;
     window.location.href = mailtoUrl;
 
+    setTraceHops([
+      { hop: "01", target: "browser", note: "payload verified", state: "ok" },
+      { hop: "02", target: "tls-edge", note: "relay key unset -> fallback", state: "fallback" },
+      { hop: "03", target: "clipboard", note: "draft copied locally", state: "ok" },
+      { hop: "04", target: "mailto", note: `opened client -> ${PROFILE.email}`, state: "ok" },
+    ]);
     setStatus("mailto");
   };
 
@@ -240,7 +334,7 @@ export function ContactSection() {
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
-                  if (status !== "idle") setStatus("idle");
+                  resetFeedback();
                 }}
                 placeholder="Your name"
                 required
@@ -257,7 +351,7 @@ export function ContactSection() {
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
-                  if (status !== "idle") setStatus("idle");
+                  resetFeedback();
                 }}
                 placeholder="you@company.com"
                 required
@@ -275,7 +369,7 @@ export function ContactSection() {
               value={message}
               onChange={(e) => {
                 setMessage(e.target.value);
-                if (status !== "idle") setStatus("idle");
+                resetFeedback();
               }}
               placeholder="Tell me about the role, project, or collaboration..."
               required
@@ -295,44 +389,54 @@ export function ContactSection() {
           />
 
           <AnimatePresence mode="wait">
-            {status === "error" && (
-              <motion.p
-                key="error"
+            {traceHops && (
+              <motion.div
+                key={`${status}-${traceHops.length}`}
                 initial={reduceMotion ? false : { opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: reduceMotion ? 0 : 0.2 }}
-                className="font-mono text-xs font-semibold text-rose-400"
+                transition={{ duration: reduceMotion ? 0 : 0.18 }}
+                aria-live="polite"
+                className="space-y-1 border-l border-primary/60 pl-3 font-mono text-[11px]"
               >
-                {errorMsg}
-              </motion.p>
-            )}
-
-            {status === "sent" && (
-              <motion.p
-                key="sent"
-                initial={reduceMotion ? false : { opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: reduceMotion ? 0 : 0.2 }}
-                className="font-mono text-xs font-semibold text-primary"
-              >
-                ✓ Message delivered directly to {PROFILE.email}.
-              </motion.p>
-            )}
-
-            {status === "mailto" && (
-              <motion.p
-                key="mailto"
-                initial={reduceMotion ? false : { opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: reduceMotion ? 0 : 0.2 }}
-                className="font-mono text-xs font-semibold text-primary"
-              >
-                ✓ Opened your email client and copied the draft message. If it
-                didn&apos;t open, email {PROFILE.email} directly.
-              </motion.p>
+                <div className="text-[#71717A]">
+                  <span className="text-primary">$</span> traceroute -m 4 {PROFILE.email}
+                </div>
+                {traceHops.map((item) => {
+                  const badge =
+                    item.state === "ok"
+                      ? { sym: "✓", cls: "text-primary" }
+                      : item.state === "active"
+                        ? { sym: "▸", cls: "animate-pulse text-white" }
+                        : item.state === "fallback"
+                          ? { sym: "~", cls: "text-accent" }
+                          : item.state === "err"
+                            ? { sym: "×", cls: "text-rose-400" }
+                            : { sym: "·", cls: "text-[#71717A]" };
+                  return (
+                    <div
+                      key={item.hop}
+                      className="flex flex-wrap items-baseline gap-x-2 text-[11px]"
+                    >
+                      <span className="text-[#71717A]">{item.hop}</span>
+                      <span className={badge.cls}>{badge.sym}</span>
+                      <span className="font-semibold text-white">{item.target}</span>
+                      <span
+                        className={
+                          item.state === "err" ? "text-rose-400" : "text-[#A1A1AA]"
+                        }
+                      >
+                        — {item.note}
+                      </span>
+                    </div>
+                  );
+                })}
+                {status === "error" && errorMsg && (
+                  <p className="pt-0.5 text-[11px] font-semibold text-rose-400">
+                    {errorMsg}
+                  </p>
+                )}
+              </motion.div>
             )}
           </AnimatePresence>
 

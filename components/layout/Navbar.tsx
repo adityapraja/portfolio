@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { smoothScrollTo } from "@/lib/smooth-scroll";
 
@@ -64,7 +63,7 @@ export function Navbar({
                     ? { duration: 0 }
                     : { type: "spring", stiffness: 360, damping: 32 }
                 }
-                className="pointer-events-none absolute inset-x-3 bottom-0 z-0 h-px bg-primary shadow-[0_0_8px_rgba(255,90,54,0.7)]"
+                className="pointer-events-none absolute inset-x-3 bottom-0 z-0 h-px bg-primary shadow-[0_0_8px_rgba(var(--primary-rgb,255,90,54),0.7)]"
               />
             )}
             <span className="relative z-10">{item.label}</span>

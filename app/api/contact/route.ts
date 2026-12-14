@@ -11,6 +11,22 @@ interface ContactPayload {
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: Request) {
+  const contentType = request.headers.get("content-type") ?? "";
+  if (!contentType.includes("application/json")) {
+    return Response.json(
+      { ok: false, error: "Unsupported content type." },
+      { status: 415 }
+    );
+  }
+
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (Number.isFinite(contentLength) && contentLength > 16384) {
+    return Response.json(
+      { ok: false, error: "Payload too large." },
+      { status: 413 }
+    );
+  }
+
   let body: ContactPayload;
   try {
     body = (await request.json()) as ContactPayload;
@@ -73,7 +89,7 @@ export async function POST(request: Request) {
           subject,
           text: textContent,
         }),
-        signal: AbortSignal.timeout(7000),
+        signal: AbortSignal.timeout(4500),
       });
 
       if (resendRes.ok) {
@@ -100,7 +116,7 @@ export async function POST(request: Request) {
           subject,
           message: textContent,
         }),
-        signal: AbortSignal.timeout(7000),
+        signal: AbortSignal.timeout(4500),
       });
 
       if (w3Res.ok) {

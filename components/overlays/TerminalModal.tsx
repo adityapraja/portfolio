@@ -53,20 +53,6 @@ const KNOWN_COMMANDS = [
   "exit",
 ] as const;
 
-const QUICK_COMMANDS = [
-  "help",
-  "whoami",
-  "about",
-  "education",
-  "fastfetch",
-  "projects",
-  "skills",
-  "experience",
-  "contact",
-  "theme",
-  "clear",
-] as const;
-
 const ASCII_LOGO = [
   "      /\\      ",
   "     /  \\     ",
@@ -83,12 +69,12 @@ function createWelcomeEntry(): TerminalEntry {
       {
         id: "w-1",
         tone: "heading",
-        text: `adityapraja@linux — Interactive Portfolio TUI`,
+        text: "adityapraja@archlinux — portfolio shell",
       },
       {
         id: "w-2",
         tone: "muted",
-        text: `Type "help" or click any command pill below. Tab autocompletes, ↑/↓ navigates history, Esc exits.`,
+        text: "Type 'help' for commands · Tab completes · ↑/↓ history · Esc exits",
       },
     ],
   };
@@ -566,7 +552,7 @@ function TerminalDialog({
       initial={reduceMotion ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: reduceMotion ? 0 : 0.3 }}
+      transition={{ duration: reduceMotion ? 0 : 0.2 }}
       onClick={onClose}
       className="fixed inset-0 z-[75] flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm sm:p-6"
     >
@@ -574,67 +560,56 @@ function TerminalDialog({
         role="dialog"
         aria-modal="true"
         aria-label="Interactive Portfolio TUI Terminal"
-        initial={reduceMotion ? false : { opacity: 0, y: 14, scale: 0.99 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.99 }}
+        initial={false}
+        animate={{ opacity: 1 }}
+        exit={
+          reduceMotion
+            ? { opacity: 0 }
+            : { opacity: 0, scaleY: 0.04, scaleX: 1.03, filter: "brightness(1.8)" }
+        }
         transition={{
-          duration: reduceMotion ? 0 : 0.3,
+          duration: reduceMotion ? 0 : 0.16,
           ease: [0.22, 1, 0.36, 1],
         }}
         onClick={(e) => {
           e.stopPropagation();
           inputRef.current?.focus();
         }}
-        className="flex h-[min(86dvh,640px)] w-full max-w-4xl flex-col border border-[#27272A] bg-[#0A0A0C] font-mono shadow-[0_24px_90px_rgba(0,0,0,0.95)]"
+        className={`relative flex h-[min(82dvh,580px)] w-full max-w-3xl flex-col overflow-hidden border border-[#27272A] bg-[#0A0A0C] font-mono shadow-[0_24px_90px_rgba(0,0,0,0.95)] ${
+          reduceMotion ? "" : "animate-cyber-glitch"
+        }`}
       >
-        {/* Top TUI Titlebar */}
-        <div className="flex items-center justify-between gap-2 border-b border-[#27272A] bg-white/[0.02] px-3 py-2 text-[11px] font-semibold sm:px-4">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 bg-primary px-2 py-0.5 font-bold text-[#0A0A0C]">
-              TUI // zsh
-            </span>
-            <span className="truncate text-white">adityapraja@linux:~/portfolio</span>
-          </div>
-          <motion.button
+        {/* Brief cyberpunk scanline + chromatic tear flash on open */}
+        {!reduceMotion && (
+          <div
+            aria-hidden="true"
+            className="animate-cyber-scan pointer-events-none absolute inset-0 z-30 bg-[linear-gradient(to_bottom,transparent_0%,rgba(34,211,238,0.18)_46%,rgba(var(--primary-rgb,255,90,54),0.22)_52%,transparent_100%)]"
+          />
+        )}
+        {/* Subtle static CRT scanline grain */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-20 opacity-[0.18]"
+          style={{
+            backgroundImage:
+              "repeating-linear-gradient(to bottom, transparent 0 2px, rgba(255,255,255,0.035) 2px 4px)",
+          }}
+        />
+        {/* Minimal Prompt Header */}
+        <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-1 text-[11px] font-semibold sm:px-5">
+          <span className="truncate text-white">
+            <span className="text-primary">adityapraja@archlinux</span>{" "}
+            <span className="text-accent">~</span>{" "}
+            <span className="text-primary">$</span> zsh
+          </span>
+          <button
             type="button"
             onClick={onClose}
-            whileTap={reduceMotion ? undefined : { scale: 0.97 }}
-            transition={
-              reduceMotion
-                ? { duration: 0 }
-                : { type: "spring", stiffness: 500, damping: 28 }
-            }
-            className="shrink-0 cursor-pointer border border-[#27272A] px-2.5 py-0.5 text-[10px] text-[#A1A1AA] transition-colors hover:border-primary hover:text-white"
+            aria-label="Close terminal"
+            className="shrink-0 cursor-pointer text-[11px] text-[#71717A] transition-colors hover:text-white"
           >
-            EXIT [ESC]
-          </motion.button>
-        </div>
-
-        {/* TUI Status Bar + Quick Command Pills */}
-        <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto border-b border-[#27272A] bg-white/[0.01] px-3 py-2 text-[10px] sm:flex-wrap sm:px-4">
-          <span className="mr-1 shrink-0 font-semibold text-[#A1A1AA] uppercase">
-            run:
-          </span>
-          {QUICK_COMMANDS.map((cmd) => (
-            <motion.button
-              key={cmd}
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                void runCommand(cmd);
-                inputRef.current?.focus();
-              }}
-              whileTap={reduceMotion ? undefined : { scale: 0.97 }}
-              transition={
-                reduceMotion
-                  ? { duration: 0 }
-                  : { type: "spring", stiffness: 500, damping: 28 }
-              }
-              className="shrink-0 cursor-pointer border border-[#27272A] bg-[#0A0A0C] px-2 py-0.5 font-semibold text-zinc-200 transition-colors hover:border-primary hover:text-primary"
-            >
-              {cmd}
-            </motion.button>
-          ))}
+            [esc]
+          </button>
         </div>
 
         {/* Scrollable Real Terminal Buffer with Inline Prompt */}
@@ -687,9 +662,7 @@ function TerminalDialog({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder={
-                entries.length <= 1 ? "whoami | about | projects | help" : ""
-              }
+              placeholder={entries.length <= 1 ? "type 'help'..." : ""}
               aria-label="Terminal command input"
               spellCheck={false}
               autoCapitalize="none"

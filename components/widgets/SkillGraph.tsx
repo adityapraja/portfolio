@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { PROFILE, PROJECTS, SKILLS, type SkillProof } from "@/lib/portfolio-data";
@@ -489,7 +489,7 @@ export function SkillGraph({
                     }
                     className={`flex cursor-pointer items-center justify-between border px-3.5 py-3 text-left font-mono text-xs font-semibold transition-all ${
                       isFocus
-                        ? "border-primary bg-primary/15 text-white shadow-[0_0_20px_rgba(255,90,54,0.2)]"
+                        ? "border-primary bg-primary/15 text-white shadow-[0_0_20px_rgba(var(--primary-rgb,255,90,54),0.2)]"
                         : isSelected
                           ? "border-primary/60 bg-[#0A0A0C] text-white"
                           : dimmed
@@ -601,7 +601,7 @@ export function SkillGraph({
                     }
                     className={`flex cursor-pointer flex-col gap-1 border px-3.5 py-2.5 text-left transition-all ${
                       isFocus
-                        ? "border-accent bg-accent/20 text-white shadow-[0_0_20px_rgba(117,106,159,0.25)]"
+                        ? "border-accent bg-accent/20 text-white shadow-[0_0_20px_rgba(var(--accent-rgb,117,106,159),0.25)]"
                         : isSelected
                           ? "border-accent/70 bg-[#0A0A0C] text-white"
                           : dimmed

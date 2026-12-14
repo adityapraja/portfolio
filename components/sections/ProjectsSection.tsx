@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { copyToClipboard } from "@/lib/clipboard";
@@ -8,8 +9,15 @@ import { PROJECTS, type ProjectItem } from "@/lib/portfolio-data";
 import FolderFloat from "../ui/FolderFloat";
 import { SectionHeader } from "../ui/SectionHeader";
 import { GitActivityStrip } from "../widgets/GitActivityStrip";
-import { ProjectArchitectureDiagram } from "../widgets/ProjectArchitectureDiagram";
 import { TechAsteroidRain } from "../widgets/TechAsteroidRain";
+
+const ProjectArchitectureDiagram = dynamic(
+  () =>
+    import("../widgets/ProjectArchitectureDiagram").then(
+      (m) => m.ProjectArchitectureDiagram
+    ),
+  { ssr: false }
+);
 
 const FOLDER_ITEMS = PROJECTS.map((p) => ({
   label: p.name,
@@ -40,7 +48,7 @@ function CompactProjectCard({
     if (!rect.width || !rect.height) return;
     const x = ((e.clientX - rect.left) / rect.width) * 100;
     const y = ((e.clientY - rect.top) / rect.height) * 100;
-    spot.style.background = `radial-gradient(280px circle at ${x.toFixed(1)}% ${y.toFixed(1)}%, rgba(255, 90, 54, 0.11), rgba(117, 106, 159, 0.05) 45%, transparent 75%)`;
+    spot.style.background = `radial-gradient(280px circle at ${x.toFixed(1)}% ${y.toFixed(1)}%, rgba(var(--primary-rgb, 255, 90, 54), 0.11), rgba(var(--accent-rgb, 117, 106, 159), 0.05) 45%, transparent 75%)`;
   };
 
   return (
@@ -66,7 +74,7 @@ function CompactProjectCard({
         style={{
           opacity: hovered ? 1 : 0,
           background:
-            "radial-gradient(280px circle at 50% 50%, rgba(255, 90, 54, 0.11), rgba(117, 106, 159, 0.05) 45%, transparent 75%)",
+            "radial-gradient(280px circle at 50% 50%, rgba(var(--primary-rgb, 255, 90, 54), 0.11), rgba(var(--accent-rgb, 117, 106, 159), 0.05) 45%, transparent 75%)",
         }}
       />
 
@@ -88,7 +96,7 @@ function CompactProjectCard({
           initial={false}
           animate={{ opacity: hovered && !reduceMotion ? 1 : 0 }}
           transition={{ duration: reduceMotion ? 0 : 0.2 }}
-          className="pointer-events-none absolute inset-0 z-20 border border-primary/70 shadow-[inset_0_0_18px_rgba(255,90,54,0.12)]"
+          className="pointer-events-none absolute inset-0 z-20 border border-primary/70 shadow-[inset_0_0_18px_rgba(var(--primary-rgb,255,90,54),0.12)]"
         />
       </div>
 
@@ -186,12 +194,20 @@ function ProjectDetailModal({
 }) {
   const [copiedClone, setCopiedClone] = useState(false);
   const [activeTab, setActiveTab] = useState<"overview" | "architecture">("overview");
+  const copyTimerRef = useRef<number>(0);
   const reduceMotion = useReducedMotion() ?? false;
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const handleCopyClone = async () => {
     if (await copyToClipboard(`git clone ${project.repoUrl}.git`)) {
       setCopiedClone(true);
-      window.setTimeout(() => setCopiedClone(false), 1800);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedClone(false), 1800);
     }
   };
 

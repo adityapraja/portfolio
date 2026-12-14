@@ -37,11 +37,23 @@ function toCountMap(items: DifficultyCount[] | undefined) {
   return map;
 }
 
-async function fetchFromFallbackApi(username: string) {
+interface LeetCodePayload {
+  ok: boolean;
+  username?: string;
+  ranking?: number | null;
+  solved?: { all: number; easy: number; medium: number; hard: number };
+  totals?: { all: number; easy: number; medium: number; hard: number };
+}
+
+let memoryCache: { data: LeetCodePayload; expiresAt: number } | null = null;
+const SUCCESS_TTL_MS = 30 * 60 * 1000;
+const ERROR_TTL_MS = 3 * 60 * 1000;
+
+async function fetchFromFallbackApi(username: string): Promise<LeetCodePayload | null> {
   try {
     const res = await fetch(
       `https://leetcode-stats-api.herokuapp.com/${username}`,
-      { signal: AbortSignal.timeout(6000) }
+      { signal: AbortSignal.timeout(3000) }
     );
     if (!res.ok) return null;
     const data = (await res.json()) as {
@@ -83,8 +95,17 @@ async function fetchFromFallbackApi(username: string) {
 export async function GET() {
   const username = "adityapraja";
   const cacheHeaders = {
-    "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600",
+    "Cache-Control": "public, max-age=900, s-maxage=3600, stale-while-revalidate=86400",
   };
+  const errorCacheHeaders = {
+    "Cache-Control": "public, max-age=60, s-maxage=180",
+  };
+
+  if (memoryCache && Date.now() < memoryCache.expiresAt) {
+    return Response.json(memoryCache.data, {
+      headers: memoryCache.data.ok ? cacheHeaders : errorCacheHeaders,
+    });
+  }
 
   try {
     const res = await fetch("https://leetcode.com/graphql", {
@@ -101,7 +122,7 @@ export async function GET() {
         query: LEETCODE_QUERY,
         variables: { username },
       }),
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(3500),
     });
 
     if (res.ok) {
@@ -118,16 +139,15 @@ export async function GET() {
 
       const user = json.data?.matchedUser;
       if (user) {
-        return Response.json(
-          {
-            ok: true,
-            username: user.username ?? username,
-            ranking: user.profile?.ranking ?? null,
-            solved: toCountMap(user.submitStats?.acSubmissionNum),
-            totals: toCountMap(json.data?.allQuestionsCount),
-          },
-          { headers: cacheHeaders }
-        );
+        const payload: LeetCodePayload = {
+          ok: true,
+          username: user.username ?? username,
+          ranking: user.profile?.ranking ?? null,
+          solved: toCountMap(user.submitStats?.acSubmissionNum),
+          totals: toCountMap(json.data?.allQuestionsCount),
+        };
+        memoryCache = { data: payload, expiresAt: Date.now() + SUCCESS_TTL_MS };
+        return Response.json(payload, { headers: cacheHeaders });
       }
     }
   } catch {
@@ -136,8 +156,11 @@ export async function GET() {
 
   const fallback = await fetchFromFallbackApi(username);
   if (fallback) {
+    memoryCache = { data: fallback, expiresAt: Date.now() + SUCCESS_TTL_MS };
     return Response.json(fallback, { headers: cacheHeaders });
   }
 
-  return Response.json({ ok: false });
+  const failPayload: LeetCodePayload = { ok: false };
+  memoryCache = { data: failPayload, expiresAt: Date.now() + ERROR_TTL_MS };
+  return Response.json(failPayload, { headers: errorCacheHeaders });
 }

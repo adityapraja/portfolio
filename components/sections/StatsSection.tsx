@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { PROFILE } from "@/lib/portfolio-data";
 import { SectionHeader } from "../ui/SectionHeader";
@@ -19,6 +19,34 @@ interface LeetCodeStats {
   totals: { all: number; easy: number; medium: number; hard: number };
 }
 
+const STATS_CACHE_TTL_MS = 15 * 60 * 1000;
+const GH_CACHE_KEY = "portfolio_stats_gh_v1";
+const LC_CACHE_KEY = "portfolio_stats_lc_v1";
+
+function readSessionCache<T>(key: string): T | null {
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { data: T; expiresAt: number };
+    if (Date.now() < parsed.expiresAt) return parsed.data;
+    window.sessionStorage.removeItem(key);
+  } catch {
+    // Ignore storage errors
+  }
+  return null;
+}
+
+function writeSessionCache<T>(key: string, data: T): void {
+  try {
+    window.sessionStorage.setItem(
+      key,
+      JSON.stringify({ data, expiresAt: Date.now() + STATS_CACHE_TTL_MS })
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 const LANG_COLORS = ["var(--primary)", "var(--accent)", "#FFFFFF", "#A1A1AA"];
 
 const FALLBACK_GITHUB_REPOS = [
@@ -28,6 +56,7 @@ const FALLBACK_GITHUB_REPOS = [
 
 export function StatsSection() {
   const reduceMotion = useReducedMotion() ?? false;
+  const sectionRef = useRef<HTMLElement | null>(null);
   const [gh, setGh] = useState<GitHubStats | null>(null);
   const [ghState, setGhState] = useState<"syncing" | "live" | "offline">("syncing");
 
@@ -36,8 +65,18 @@ export function StatsSection() {
 
   useEffect(() => {
     const controller = new AbortController();
+    let started = false;
 
     async function loadGitHub() {
+      const cachedGh = readSessionCache<GitHubStats>(GH_CACHE_KEY);
+      if (cachedGh) {
+        await Promise.resolve();
+        if (!controller.signal.aborted) {
+          setGh(cachedGh);
+          setGhState("live");
+        }
+        return;
+      }
       try {
         const [userRes, reposRes] = await Promise.all([
           fetch(`https://api.github.com/users/${PROFILE.handle}`, {
@@ -45,7 +84,7 @@ export function StatsSection() {
             headers: { Accept: "application/vnd.github+json" },
           }),
           fetch(
-            `https://api.github.com/users/${PROFILE.handle}/repos?per_page=100&sort=pushed`,
+            `https://api.github.com/users/${PROFILE.handle}/repos?per_page=30&sort=pushed`,
             {
               signal: controller.signal,
               headers: { Accept: "application/vnd.github+json" },
@@ -99,7 +138,7 @@ export function StatsSection() {
             color: LANG_COLORS[idx % LANG_COLORS.length],
           }));
 
-        setGh({
+        const nextGh: GitHubStats = {
           publicRepos: user.public_repos ?? ownRepos.length,
           followers: user.followers ?? 0,
           totalStars,
@@ -109,7 +148,9 @@ export function StatsSection() {
             language: r.language,
             url: r.html_url,
           })),
-        });
+        };
+        writeSessionCache(GH_CACHE_KEY, nextGh);
+        setGh(nextGh);
         setGhState("live");
       } catch {
         if (!controller.signal.aborted) {
@@ -119,6 +160,15 @@ export function StatsSection() {
     }
 
     async function loadLeetCode() {
+      const cachedLc = readSessionCache<LeetCodeStats>(LC_CACHE_KEY);
+      if (cachedLc) {
+        await Promise.resolve();
+        if (!controller.signal.aborted) {
+          setLc(cachedLc);
+          setLcState("live");
+        }
+        return;
+      }
       try {
         const res = await fetch("/api/leetcode", { signal: controller.signal });
         if (res.ok) {
@@ -130,11 +180,13 @@ export function StatsSection() {
           };
 
           if (data.ok && data.solved && data.totals) {
-            setLc({
+            const nextLc: LeetCodeStats = {
               ranking: data.ranking ?? null,
               solved: data.solved,
               totals: data.totals,
-            });
+            };
+            writeSessionCache(LC_CACHE_KEY, nextLc);
+            setLc(nextLc);
             setLcState("live");
             return;
           }
@@ -163,7 +215,7 @@ export function StatsSection() {
           };
 
           if (mirror.status === "success") {
-            setLc({
+            const nextLc: LeetCodeStats = {
               ranking: mirror.ranking ?? null,
               solved: {
                 all: mirror.totalSolved ?? 0,
@@ -177,7 +229,9 @@ export function StatsSection() {
                 medium: mirror.totalMedium ?? 0,
                 hard: mirror.totalHard ?? 0,
               },
-            });
+            };
+            writeSessionCache(LC_CACHE_KEY, nextLc);
+            setLc(nextLc);
             setLcState("live");
             return;
           }
@@ -191,10 +245,34 @@ export function StatsSection() {
       }
     }
 
-    loadGitHub();
-    loadLeetCode();
+    const triggerLoads = () => {
+      if (started) return;
+      started = true;
+      loadGitHub();
+      loadLeetCode();
+    };
 
-    return () => controller.abort();
+    const node = sectionRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") {
+      triggerLoads();
+      return () => controller.abort();
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          observer.disconnect();
+          triggerLoads();
+        }
+      },
+      { rootMargin: "350px 0px" }
+    );
+    observer.observe(node);
+
+    return () => {
+      observer.disconnect();
+      controller.abort();
+    };
   }, []);
 
   const lcBuckets = lc
@@ -228,6 +306,7 @@ export function StatsSection() {
 
   return (
     <section
+      ref={sectionRef}
       id="stats"
       aria-labelledby="stats-heading"
       className="relative mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-20 sm:px-8"
