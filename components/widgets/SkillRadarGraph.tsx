@@ -193,6 +193,7 @@ export function SkillRadarGraph({
   }, [highlightedSkill]);
 
   const activeNode = hovered ?? externalPin ?? pinned;
+  const activePinned = externalPin ?? pinned;
 
   const { skillNodes, projectNodes, edges } = useMemo(() => {
     const skillByName = new Map(SKILLS.map((s) => [s.name, s]));
@@ -305,10 +306,20 @@ export function SkillRadarGraph({
   }, [activeNode]);
 
   const togglePin = (next: Selection) => {
+    const wasExternal =
+      externalPin?.kind === next.kind && externalPin.id === next.id;
+    const isUnpin =
+      wasExternal || (pinned?.kind === next.kind && pinned.id === next.id);
+
     if (highlightedSkill) onClearHighlight?.();
-    setPinned((prev) =>
-      prev?.kind === next.kind && prev.id === next.id ? null : next
-    );
+    setHovered(null);
+    setPinned(isUnpin ? null : next);
+  };
+
+  const selectNode = (next: Selection) => {
+    if (highlightedSkill) onClearHighlight?.();
+    setHovered(null);
+    setPinned(next);
   };
 
   const clearSelection = () => {
@@ -460,6 +471,13 @@ export function SkillRadarGraph({
       {/* Open Circular Watch-Bezel Radar Canvas with Thick Modern Body */}
       <div
         ref={radarRef}
+        onClick={clearSelection}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && (pinned || externalPin || hovered)) {
+            e.stopPropagation();
+            clearSelection();
+          }
+        }}
         className="relative mx-auto aspect-square w-full max-w-[600px] overflow-visible"
       >
         {/* Layer 0: Recessed Dark Dial Well */}
@@ -689,14 +707,25 @@ export function SkillRadarGraph({
                 role="button"
                 tabIndex={0}
                 aria-label={`${sector.label} sector`}
-                onMouseEnter={() => setHovered({ kind: "sector", id: sector.id })}
-                onMouseLeave={() => setHovered(null)}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === "mouse") {
+                    setHovered({ kind: "sector", id: sector.id });
+                  }
+                }}
+                onPointerLeave={(e) => {
+                  if (e.pointerType === "mouse") setHovered(null);
+                }}
                 onFocus={() => setHovered({ kind: "sector", id: sector.id })}
                 onBlur={() => setHovered(null)}
-                onClick={() => togglePin({ kind: "sector", id: sector.id })}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  togglePin({ kind: "sector", id: sector.id });
+                  if (e.detail > 0) (e.currentTarget as SVGGElement).blur();
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
+                    e.stopPropagation();
                     togglePin({ kind: "sector", id: sector.id });
                   }
                 }}
@@ -712,7 +741,8 @@ export function SkillRadarGraph({
                   )}
                   fill="none"
                   stroke="transparent"
-                  strokeWidth={26}
+                  strokeWidth={30}
+                  style={{ pointerEvents: "stroke" }}
                 />
                 <text
                   fontSize="11"
@@ -736,42 +766,69 @@ export function SkillRadarGraph({
           })}
         </svg>
 
-        {/* Center Core Crosshair Node */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center border border-[#27272A] bg-[#0A0A0C]"
+        {/* Center Core Crosshair Node (click resets selection) */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            clearSelection();
+            if (e.detail > 0) e.currentTarget.blur();
+          }}
+          aria-label="Reset radar selection"
+          title={activePinned ? "Reset radar selection" : "Radar center"}
+          className={`absolute top-1/2 left-1/2 z-20 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center border bg-[#0A0A0C] transition-colors outline-none focus-visible:ring-1 focus-visible:ring-primary ${
+            activePinned
+              ? "cursor-pointer border-primary/70 hover:border-primary"
+              : "pointer-events-none border-[#27272A]"
+          }`}
         >
           <span className="h-1.5 w-1.5 bg-primary" />
-        </div>
+        </button>
 
         {/* Inner Ring: Proof Targets */}
         {Array.from(projectNodes.values()).map(({ x, y, target }) => {
           const isSelected = activeProjects.has(target.id);
           const isFocus =
             activeNode?.kind === "project" && activeNode.id === target.id;
+          const isPinned =
+            activePinned?.kind === "project" && activePinned.id === target.id;
           const dimmed = Boolean(activeNode) && !isSelected;
 
           return (
             <motion.button
               key={target.id}
               type="button"
+              aria-pressed={isPinned}
               aria-label={`Inspect ${target.id} project`}
-              onMouseEnter={() => setHovered({ kind: "project", id: target.id })}
-              onMouseLeave={() => setHovered(null)}
-              onClick={() => togglePin({ kind: "project", id: target.id })}
+              onPointerEnter={(e) => {
+                if (e.pointerType === "mouse") {
+                  setHovered({ kind: "project", id: target.id });
+                }
+              }}
+              onPointerLeave={(e) => {
+                if (e.pointerType === "mouse") setHovered(null);
+              }}
+              onFocus={() => setHovered({ kind: "project", id: target.id })}
+              onBlur={() => setHovered(null)}
+              onClick={(e) => {
+                e.stopPropagation();
+                togglePin({ kind: "project", id: target.id });
+                if (e.detail > 0) e.currentTarget.blur();
+              }}
               whileTap={reduceMotion ? undefined : { scale: 0.95 }}
               style={{
                 left: pct(x),
                 top: pct(y),
               }}
-              className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 cursor-pointer border px-1.5 py-0.5 font-mono text-[8px] font-bold tracking-wider whitespace-nowrap uppercase transition-all sm:px-2.5 sm:py-1 sm:text-[10px] ${isFocus
-                ? "border-accent bg-accent text-[#0A0A0C] shadow-[0_0_18px_rgba(var(--accent-rgb,117,106,159),0.45)]"
-                : isSelected
-                  ? "border-accent bg-[#0A0A0C] text-white"
-                  : dimmed
-                    ? "border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] opacity-35 hover:opacity-100"
-                    : "border-[#27272A] bg-[#0A0A0C] text-zinc-200 hover:border-accent"
-                }`}
+              className={`absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer border px-1.5 py-0.5 font-mono text-[8px] font-bold tracking-wider whitespace-nowrap uppercase transition-all outline-none focus-visible:ring-1 focus-visible:ring-accent sm:px-2.5 sm:py-1 sm:text-[10px] ${
+                isFocus
+                  ? "z-35 border-accent bg-accent text-[#0A0A0C] shadow-[0_0_18px_rgba(var(--accent-rgb,117,106,159),0.45)]"
+                  : isSelected
+                    ? "z-25 border-accent bg-[#0A0A0C] text-white"
+                    : dimmed
+                      ? "z-20 border-[#27272A] bg-[#0A0A0C] text-[#A1A1AA] opacity-35 hover:opacity-100"
+                      : "z-20 border-[#27272A] bg-[#0A0A0C] text-zinc-200 hover:z-30 hover:border-accent"
+              }`}
             >
               <span className="sm:hidden">{target.short}</span>
               <span className="hidden sm:inline">{target.id}</span>
@@ -784,6 +841,8 @@ export function SkillRadarGraph({
           const isSelected = activeSkills.has(skill.name);
           const isFocus =
             activeNode?.kind === "skill" && activeNode.id === skill.name;
+          const isPinned =
+            activePinned?.kind === "skill" && activePinned.id === skill.name;
           const dimmed = Boolean(activeNode) && !isSelected;
           const labelBelow = y < CY - 140;
 
@@ -799,12 +858,23 @@ export function SkillRadarGraph({
             >
               <motion.button
                 type="button"
+                aria-pressed={isPinned}
                 aria-label={`${skill.name} (${skill.category})`}
-                onMouseEnter={() => setHovered({ kind: "skill", id: skill.name })}
-                onMouseLeave={() => setHovered(null)}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === "mouse") {
+                    setHovered({ kind: "skill", id: skill.name });
+                  }
+                }}
+                onPointerLeave={(e) => {
+                  if (e.pointerType === "mouse") setHovered(null);
+                }}
                 onFocus={() => setHovered({ kind: "skill", id: skill.name })}
                 onBlur={() => setHovered(null)}
-                onClick={() => togglePin({ kind: "skill", id: skill.name })}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  togglePin({ kind: "skill", id: skill.name });
+                  if (e.detail > 0) e.currentTarget.blur();
+                }}
                 animate={
                   reduceMotion || isFocus
                     ? { y: 0 }
@@ -872,13 +942,19 @@ export function SkillRadarGraph({
           const isSelected = activeProjects.has(target.id);
           const isFocus =
             activeNode?.kind === "project" && activeNode.id === target.id;
+          const isPinned =
+            activePinned?.kind === "project" && activePinned.id === target.id;
           const dimmed = Boolean(activeNode) && !isSelected;
 
           return (
             <button
               key={target.id}
               type="button"
-              onClick={() => togglePin({ kind: "project", id: target.id })}
+              aria-pressed={isPinned}
+              onClick={(e) => {
+                togglePin({ kind: "project", id: target.id });
+                if (e.detail > 0) e.currentTarget.blur();
+              }}
               className={`inline-flex cursor-pointer items-center gap-1.5 border px-2 py-1 font-mono text-[10px] font-semibold tracking-wider transition-all ${isFocus
                 ? "border-accent bg-accent text-[#0A0A0C]"
                 : isSelected
@@ -949,14 +1025,20 @@ export function SkillRadarGraph({
             </div>
 
             <div className="flex flex-wrap gap-1.5">
-              {inspector.items.map((item) => (
-                <span
-                  key={item}
-                  className="border border-[#27272A] bg-[#0A0A0C] px-2 py-0.5 text-[10px] text-zinc-200"
-                >
-                  {item}
-                </span>
-              ))}
+              {inspector.items.map((item) => {
+                const targetKind: Selection["kind"] =
+                  activeNode?.kind === "skill" ? "project" : "skill";
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => selectNode({ kind: targetKind, id: item })}
+                    className="cursor-pointer border border-[#27272A] bg-[#0A0A0C] px-2 py-0.5 text-[10px] text-zinc-200 transition-colors hover:border-primary hover:text-primary"
+                  >
+                    {item}
+                  </button>
+                );
+              })}
             </div>
           </div>
         ) : (

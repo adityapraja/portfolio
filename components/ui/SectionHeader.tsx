@@ -9,8 +9,11 @@ interface SectionHeaderProps {
   className?: string;
   cursorVisible?: boolean;
   cursorId?: string;
-  instantOnCursor?: boolean;
+  waitForCursor?: boolean;
 }
+
+const CHAR_TYPING_MS = 56;
+const CURSOR_PRE_TYPE_DELAY_MS = 160;
 
 export function SectionHeader({
   id,
@@ -18,7 +21,7 @@ export function SectionHeader({
   className = "mb-10 text-center",
   cursorVisible = true,
   cursorId,
-  instantOnCursor = false,
+  waitForCursor = false,
 }: SectionHeaderProps) {
   const reduceMotion = useReducedMotion() ?? false;
   const nameRef = useRef<HTMLSpanElement | null>(null);
@@ -26,23 +29,42 @@ export function SectionHeader({
   const [typedCharacters, setTypedCharacters] = useState(0);
 
   useEffect(() => {
-    if (reduceMotion || !isInView) return;
+    if (reduceMotion) return;
+
+    if (waitForCursor) {
+      if (!cursorVisible) {
+        const resetRaf = window.requestAnimationFrame(() => setTypedCharacters(0));
+        return () => window.cancelAnimationFrame(resetRaf);
+      }
+    } else if (!isInView) {
+      return;
+    }
 
     let count = 0;
-    const intervalId = window.setInterval(() => {
-      count += 1;
-      setTypedCharacters(count);
-      if (count >= sectionName.length) {
-        window.clearInterval(intervalId);
-      }
-    }, 34);
+    let intervalId = 0;
+    const delayId = window.setTimeout(
+      () => {
+        intervalId = window.setInterval(() => {
+          count += 1;
+          setTypedCharacters(count);
+          if (count >= sectionName.length) {
+            window.clearInterval(intervalId);
+          }
+        }, CHAR_TYPING_MS);
+      },
+      waitForCursor ? CURSOR_PRE_TYPE_DELAY_MS : 0
+    );
 
-    return () => window.clearInterval(intervalId);
-  }, [isInView, reduceMotion, sectionName]);
+    return () => {
+      window.clearTimeout(delayId);
+      window.clearInterval(intervalId);
+    };
+  }, [cursorVisible, isInView, reduceMotion, sectionName, waitForCursor]);
 
-  const visibleCount =
-    reduceMotion || (instantOnCursor && cursorVisible)
-      ? sectionName.length
+  const visibleCount = reduceMotion
+    ? sectionName.length
+    : waitForCursor && !cursorVisible
+      ? 0
       : typedCharacters;
 
   return (
@@ -63,7 +85,7 @@ export function SectionHeader({
         <span
           ref={nameRef}
           aria-hidden="true"
-          className="relative inline-grid whitespace-pre align-baseline text-white"
+          className="relative inline-grid text-left whitespace-pre align-baseline text-white"
         >
           <span className="invisible col-start-1 row-start-1">
             {sectionName}

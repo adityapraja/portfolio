@@ -36,7 +36,9 @@ export function PortfolioShell() {
   const [highlightedSkill, setHighlightedSkill] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<string>("hero");
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteMounted, setPaletteMounted] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(false);
+  const [terminalMounted, setTerminalMounted] = useState(false);
   const [asteroidDocked, setAsteroidDocked] = useState(false);
   const asteroidOriginRef = useRef<AsteroidOrigin | null>(null);
   const scrollLockUntilRef = useRef(0);
@@ -52,9 +54,15 @@ export function PortfolioShell() {
     stateRef.current.terminalOpen = terminalOpen;
   }, [activeSection, paletteOpen, terminalOpen]);
 
-  const openPalette = useCallback(() => setPaletteOpen(true), []);
+  const openPalette = useCallback(() => {
+    setPaletteMounted(true);
+    setPaletteOpen(true);
+  }, []);
   const closePalette = useCallback(() => setPaletteOpen(false), []);
-  const openTerminal = useCallback(() => setTerminalOpen(true), []);
+  const openTerminal = useCallback(() => {
+    setTerminalMounted(true);
+    setTerminalOpen(true);
+  }, []);
   const closeTerminal = useCallback(() => setTerminalOpen(false), []);
   const clearHighlight = useCallback(() => setHighlightedSkill(null), []);
 
@@ -288,21 +296,25 @@ export function PortfolioShell() {
         />
       </div>
 
-      <CommandPalette
-        open={paletteOpen}
-        onClose={closePalette}
-        activeSection={activeSection}
-        onNavigateSection={navigateToSection}
-        onSelectSkill={handleSelectSkill}
-        onOpenTerminal={openTerminal}
-      />
+      {(paletteMounted || paletteOpen) && (
+        <CommandPalette
+          open={paletteOpen}
+          onClose={closePalette}
+          activeSection={activeSection}
+          onNavigateSection={navigateToSection}
+          onSelectSkill={handleSelectSkill}
+          onOpenTerminal={openTerminal}
+        />
+      )}
 
-      <TerminalModal
-        open={terminalOpen}
-        onClose={closeTerminal}
-        onNavigateSection={navigateToSection}
-        onSelectSkill={handleSelectSkill}
-      />
+      {(terminalMounted || terminalOpen) && (
+        <TerminalModal
+          open={terminalOpen}
+          onClose={closeTerminal}
+          onNavigateSection={navigateToSection}
+          onSelectSkill={handleSelectSkill}
+        />
+      )}
 
       <GlobeAsteroidBridge
         iconName="Docker"

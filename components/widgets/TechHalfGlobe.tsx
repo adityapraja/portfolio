@@ -131,6 +131,137 @@ function rotatePoint(
   return { x: x1, y: y2, z: z2 };
 }
 
+// Sparse deterministic starfield positioned in clear sky flanks around the dome
+const HERO_STARS: ReadonlyArray<{
+  nx: number;
+  ny: number;
+  phase: number;
+  speed: number;
+  cross: boolean;
+}> = [
+    { nx: -1.58, ny: -1.04, phase: 0.2, speed: 1.4, cross: true },
+    { nx: -1.4, ny: -0.74, phase: 1.9, speed: 1.9, cross: false },
+    { nx: -1.72, ny: -0.48, phase: 3.1, speed: 1.2, cross: false },
+    { nx: -1.28, ny: -1.12, phase: 4.4, speed: 1.6, cross: false },
+    { nx: -1.08, ny: -0.96, phase: 2.5, speed: 2.1, cross: false },
+    { nx: -1.5, ny: -0.22, phase: 0.9, speed: 1.5, cross: false },
+    { nx: -1.26, ny: -0.54, phase: 5.2, speed: 1.7, cross: false },
+    { nx: -0.96, ny: -1.11, phase: 1.1, speed: 1.3, cross: false },
+    { nx: 1.38, ny: -1.08, phase: 2.8, speed: 1.5, cross: true },
+    { nx: 1.56, ny: -0.88, phase: 0.7, speed: 1.8, cross: false },
+    { nx: 1.44, ny: -0.52, phase: 4.0, speed: 1.3, cross: false },
+    { nx: 1.68, ny: -0.66, phase: 2.1, speed: 2.0, cross: false },
+    { nx: 1.3, ny: -0.22, phase: 3.6, speed: 1.4, cross: true },
+    { nx: 0.94, ny: -1.11, phase: 5.0, speed: 1.6, cross: false },
+  ];
+
+function sampleTiltedOrbit(angle: number, orbitRadius: number, pitch: number) {
+  const lx = Math.cos(angle) * orbitRadius;
+  const lz = Math.sin(angle) * orbitRadius;
+  const cosP = Math.cos(pitch);
+  const sinP = Math.sin(pitch);
+  const py = -lz * sinP;
+  const pz = lz * cosP;
+  // Gentle diagonal roll (-0.22 rad) framing left-low to right-high
+  const roll = -0.22;
+  const cosR = Math.cos(roll);
+  const sinR = Math.sin(roll);
+  return {
+    x: lx * cosR - py * sinR,
+    y: lx * sinR + py * cosR,
+    z: pz,
+  };
+}
+
+const TAIL_SPINE = [
+  { x: 0.725, y: -0.7, w: 0.036 },
+  { x: 0.885, y: -0.755, w: 0.031 },
+  { x: 1.015, y: -0.915, w: 0.026 },
+  { x: 1.045, y: -1.105, w: 0.021 },
+  { x: 1.045, y: -1.285, w: 0.013 },
+] as const;
+
+function buildFluidTailPaths(
+  wavePhase: number,
+  waveAmp: number,
+  sleepCurl: number,
+  pointerBias: number
+): { bodyD: string; tipD: string; strokeD: string } {
+  const spine = TAIL_SPINE.map((node, j) => {
+    const u = j / (TAIL_SPINE.length - 1);
+    const swish =
+      u === 0
+        ? 0
+        : waveAmp * Math.pow(u, 1.15) * Math.sin(wavePhase - j * 0.85) +
+        pointerBias * u;
+    const curlX = 0.07 * u * sleepCurl;
+    const curlY = 0.22 * u * u * sleepCurl;
+    return {
+      x: node.x + swish * 0.92 + curlX,
+      y: node.y + swish * 0.26 + curlY,
+      w: node.w,
+    };
+  });
+
+  const inner: Array<{ x: number; y: number }> = [];
+  const outer: Array<{ x: number; y: number }> = [];
+  let tipTx = 0;
+  let tipTy = -1;
+
+  for (let j = 0; j < spine.length; j++) {
+    const prev = spine[Math.max(0, j - 1)];
+    const next = spine[Math.min(spine.length - 1, j + 1)];
+    const dx = next.x - prev.x;
+    const dy = next.y - prev.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const tx = dx / len;
+    const ty = dy / len;
+    if (j === spine.length - 1) {
+      tipTx = tx;
+      tipTy = ty;
+    }
+    const nx = -ty;
+    const ny = tx;
+    const w = spine[j].w;
+    inner.push({ x: spine[j].x - nx * w, y: spine[j].y - ny * w });
+    outer.push({ x: spine[j].x + nx * w, y: spine[j].y + ny * w });
+  }
+
+  const tipPt = {
+    x: spine[4].x + tipTx * 0.03,
+    y: spine[4].y + tipTy * 0.03,
+  };
+  const mid = (a: { x: number; y: number }, b: { x: number; y: number }) => ({
+    x: (a.x + b.x) * 0.5,
+    y: (a.y + b.y) * 0.5,
+  });
+  const fmt = (p: { x: number; y: number }) => `${p.x.toFixed(3)} ${p.y.toFixed(3)}`;
+
+  const mI01 = mid(inner[0], inner[1]);
+  const mI12 = mid(inner[1], inner[2]);
+  const mI23 = mid(inner[2], inner[3]);
+  const mI34 = mid(inner[3], inner[4]);
+  const mO43 = mid(outer[4], outer[3]);
+  const mO32 = mid(outer[3], outer[2]);
+  const mO21 = mid(outer[2], outer[1]);
+  const mO10 = mid(outer[1], outer[0]);
+
+  const strokeD =
+    `M ${fmt(inner[0])} L ${fmt(mI01)} Q ${fmt(inner[1])} ${fmt(mI12)} ` +
+    `Q ${fmt(inner[2])} ${fmt(mI23)} Q ${fmt(inner[3])} ${fmt(mI34)} ` +
+    `Q ${fmt(inner[4])} ${fmt(tipPt)} Q ${fmt(outer[4])} ${fmt(mO43)} ` +
+    `Q ${fmt(outer[3])} ${fmt(mO32)} Q ${fmt(outer[2])} ${fmt(mO21)} ` +
+    `Q ${fmt(outer[1])} ${fmt(mO10)} L ${fmt(outer[0])}`;
+
+  return {
+    bodyD: `${strokeD} Z`,
+    tipD: `M ${fmt(mI34)} Q ${fmt(inner[4])} ${fmt(tipPt)} Q ${fmt(outer[4])} ${fmt(mO43)} Z`,
+    strokeD,
+  };
+}
+
+const DEFAULT_TAIL_PATHS = buildFluidTailPaths(0, 0, 0, 0);
+
 export interface AsteroidOrigin {
   x: number;
   docY: number;
@@ -150,6 +281,7 @@ export function TechHalfGlobe({
 }) {
   const reduceMotion = useReducedMotion() ?? false;
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const coronaRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const catBackRef = useRef<SVGSVGElement | null>(null);
   const catPawsRef = useRef<SVGSVGElement | null>(null);
@@ -158,14 +290,18 @@ export function TechHalfGlobe({
   const catEyesRef = useRef<SVGGElement | null>(null);
   const catNormalEyesRef = useRef<SVGGElement | null>(null);
   const catHappyEyesRef = useRef<SVGGElement | null>(null);
+  const catDizzyEyesRef = useRef<SVGGElement | null>(null);
   const catSleepEyesRef = useRef<SVGGElement | null>(null);
+  const cat429GroupRef = useRef<SVGGElement | null>(null);
   const catSleepZGroupRef = useRef<SVGGElement | null>(null);
   const catSleepZRefs = useRef<Array<SVGTextElement | null>>([]);
   const catEarLeftRef = useRef<SVGGElement | null>(null);
   const catEarRightRef = useRef<SVGGElement | null>(null);
   const catHitBtnRef = useRef<HTMLButtonElement | null>(null);
-  const handleCatPokeRef = useRef<() => void>(() => {});
-  const catTailRef = useRef<SVGGElement | null>(null);
+  const handleCatPokeRef = useRef<() => void>(() => { });
+  const catTailBodyRef = useRef<SVGPathElement | null>(null);
+  const catTailTipRef = useRef<SVGPathElement | null>(null);
+  const catTailStrokeRef = useRef<SVGPathElement | null>(null);
   const catBatPawRef = useRef<SVGGElement | null>(null);
   const catBatArmFillRef = useRef<SVGPathElement | null>(null);
   const catBatArmStrokeRef = useRef<SVGPathElement | null>(null);
@@ -211,10 +347,14 @@ export function TechHalfGlobe({
     let lastBatIdx = -1;
     const mountTimeSec = performance.now() / 1000;
     let catHappyUntilSec = 0;
+    let catOverloadUntilSec = 0;
     let catZoomiesStartSec = -1;
     let lastZoomieBat = -1;
     let lastActivitySec = mountTimeSec;
+    let tailWavePhase = 0;
+    let lastCatSec = 0;
     const pokeTimes: number[] = [];
+    const spamTimes: number[] = [];
     let themeColors = getActiveThemePreset();
     const pointer = { active: false, nx: 0, ny: 0, sx: 0, sy: 0 };
     let targetBlast = 0;
@@ -224,7 +364,7 @@ export function TechHalfGlobe({
     let alive = true;
 
     const syncScrollTarget = () => {
-      const span = Math.max(240, window.innerHeight * 0.55);
+      const span = Math.max(320, window.innerHeight * 0.72);
       targetBlast = Math.min(1, Math.max(0, (window.scrollY - 36) / span));
     };
 
@@ -268,6 +408,14 @@ export function TechHalfGlobe({
         catHitBtnRef.current.style.width = `${(0.76 * radius).toFixed(1)}px`;
         catHitBtnRef.current.style.height = `${(0.47 * radius).toFixed(1)}px`;
       }
+
+      if (coronaRef.current) {
+        const rGlow = radius * 1.48;
+        coronaRef.current.style.left = `${(cx - rGlow).toFixed(1)}px`;
+        coronaRef.current.style.top = `${(cy - rGlow).toFixed(1)}px`;
+        coronaRef.current.style.width = `${(rGlow * 2).toFixed(1)}px`;
+        coronaRef.current.style.height = `${(rGlow * 2).toFixed(1)}px`;
+      }
     };
 
     const verticalFade = (sy: number) => {
@@ -289,6 +437,110 @@ export function TechHalfGlobe({
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
+
+      // #3 Sparse twinkling pixel starfield around upper dome flanks
+      for (const star of HERO_STARS) {
+        const sx = cx + star.nx * radius;
+        const sy = cy + star.ny * radius;
+        if (sx < 8 || sx > width - 8 || sy < 8 || sy > height - 8) continue;
+        const fade = verticalFade(sy);
+        if (fade <= 0.05) continue;
+        const twinkle = reducedMotion
+          ? 0.28
+          : 0.14 + 0.3 * (0.5 + 0.5 * Math.sin(nowSeconds * star.speed + star.phase));
+        const alpha = (twinkle * fade).toFixed(3);
+        ctx.fillStyle = `rgba(232, 244, 248, ${alpha})`;
+        if (star.cross) {
+          ctx.fillRect(sx - 0.75, sy - 3, 1.5, 6);
+          ctx.fillRect(sx - 3, sy - 0.75, 6, 1.5);
+        } else {
+          ctx.fillRect(sx - 1, sy - 1, 2, 2);
+        }
+      }
+
+      // #3 Occasional distant shooting star across clear upper-left sky
+      if (!reducedMotion) {
+        const cycle = (nowSeconds + 3.5) % 11.5;
+        if (cycle < 1.05) {
+          const p = cycle / 1.05;
+          const fadeEnv = Math.sin(Math.PI * p);
+          const x0 = cx - radius * (1.72 - p * 0.56);
+          const y0 = cy - radius * (1.12 - p * 0.3);
+          const tx = x0 - radius * 0.14;
+          const ty = y0 - radius * 0.08;
+          if (x0 > 12 && x0 < width - 12 && y0 > 8 && y0 < height - 12) {
+            const grad = ctx.createLinearGradient(tx, ty, x0, y0);
+            grad.addColorStop(0, "rgba(255, 255, 255, 0)");
+            grad.addColorStop(0.65, `rgba(${themeColors.primaryRgb}, ${(0.38 * fadeEnv).toFixed(3)})`);
+            grad.addColorStop(1, `rgba(255, 255, 255, ${(0.85 * fadeEnv).toFixed(3)})`);
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(tx, ty);
+            ctx.lineTo(x0, y0);
+            ctx.stroke();
+
+            ctx.fillStyle = `rgba(255, 255, 255, ${(0.9 * fadeEnv).toFixed(3)})`;
+            ctx.fillRect(x0 - 1, y0 - 1, 2, 2);
+          }
+        }
+      }
+
+      // #2 Faint outer tilted orbit ring + 2 drifting satellite dots
+      const orbitRadius = 1.24;
+      const orbitPitch = 0.34 + (currentPitch - 0.18) * 0.45;
+      const orbitSegs = 64;
+      ctx.lineWidth = 1;
+      for (let s = 0; s < orbitSegs; s++) {
+        if (s % 2 === 1) continue;
+        const a1 = (Math.PI * 2 * s) / orbitSegs;
+        const a2 = (Math.PI * 2 * (s + 1)) / orbitSegs;
+        const o1 = sampleTiltedOrbit(a1, orbitRadius, orbitPitch);
+        const o2 = sampleTiltedOrbit(a2, orbitRadius, orbitPitch);
+        const depth = (o1.z + o2.z) * 0.5;
+        if (depth < 0 && Math.hypot((o1.x + o2.x) * 0.5, (o1.y + o2.y) * 0.5) <= 1.01) {
+          continue;
+        }
+        const sx1 = cx + o1.x * radius;
+        const sy1 = cy - o1.y * radius;
+        const sx2 = cx + o2.x * radius;
+        const sy2 = cy - o2.y * radius;
+        const fade = verticalFade((sy1 + sy2) * 0.5);
+        if (fade <= 0.02) continue;
+        const baseAlpha = depth >= 0 ? 0.18 : 0.075;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${(baseAlpha * fade).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(sx1, sy1);
+        ctx.lineTo(sx2, sy2);
+        ctx.stroke();
+      }
+
+      const satBaseAngle = reducedMotion ? 0.55 : nowSeconds * 0.22;
+      const satellites = [
+        { angle: satBaseAngle, rgb: themeColors.primaryRgb, r: 2.3 },
+        { angle: satBaseAngle + Math.PI * 0.92, rgb: themeColors.accentRgb, r: 2.0 },
+      ];
+      for (const sat of satellites) {
+        const pt = sampleTiltedOrbit(sat.angle, orbitRadius, orbitPitch);
+        if (pt.z < 0 && Math.hypot(pt.x, pt.y) <= 1.01) continue;
+        const sx = cx + pt.x * radius;
+        const sy = cy - pt.y * radius;
+        const fade = verticalFade(sy);
+        if (fade <= 0.05) continue;
+        const alpha = (pt.z >= 0 ? 0.92 : 0.45) * fade;
+        const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, sat.r * 3.8);
+        glow.addColorStop(0, `rgba(${sat.rgb}, ${(alpha * 0.6).toFixed(3)})`);
+        glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sat.r * 3.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sat.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // Soft outer silhouette arc fading down past equator
       const arcSteps = 32;
@@ -495,7 +747,7 @@ export function TechHalfGlobe({
 
     const lastZ = new Array<number>(points.length).fill(-1);
     const asteroidIdx = points.findIndex((p) => p.name === asteroidIconName);
-    const ASTEROID_HANDOFF = 0.1;
+    const ASTEROID_HANDOFF = 0.2;
     let lockedOrigin: { x: number; docY: number; size: number } | null = null;
     const asteroidNorm = { x: 0.18, y: -0.78 };
 
@@ -560,8 +812,10 @@ export function TechHalfGlobe({
           continue;
         }
 
-        const isHovered = hoveredIdxRef.current === i;
+        const isBehind = r.z < -0.08;
+        const isHovered = !isBehind && hoveredIdxRef.current === i;
         const vFade = verticalFade(baseSy);
+        const frontFactor = Math.max(0, Math.min(1, (r.z + 0.18) / 0.56));
 
         const isStrikeImpact =
           isAsteroid && b > ASTEROID_HANDOFF * 0.65 && b <= ASTEROID_HANDOFF;
@@ -569,9 +823,13 @@ export function TechHalfGlobe({
         const opacity =
           isHovered || isStrikeImpact
             ? 1
-            : (0.24 + depthNorm * 0.76) * Math.max(0.25, vFade);
+            : (0.08 + Math.pow(frontFactor, 1.35) * 0.9) * Math.max(0.25, vFade);
         const zIndex =
-          isHovered || isStrikeImpact ? 40 : Math.round(depthNorm * 25) + 5;
+          isHovered || isStrikeImpact
+            ? 40
+            : r.z < 0
+              ? Math.round(depthNorm * 8) + 3
+              : Math.round(depthNorm * 20) + 11;
 
         el.style.borderColor = isStrikeImpact ? "var(--primary)" : "";
         el.style.boxShadow = isStrikeImpact
@@ -580,7 +838,12 @@ export function TechHalfGlobe({
 
         el.style.transform = `translate3d(${baseSx.toFixed(1)}px, ${baseSy.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
         el.style.opacity = opacity.toFixed(3);
-        el.style.pointerEvents = "auto";
+        const clickable = !isBehind || isStrikeImpact;
+        el.style.pointerEvents = clickable ? "auto" : "none";
+        const nextTab = clickable ? 0 : -1;
+        if (el.tabIndex !== nextTab) {
+          el.tabIndex = nextTab;
+        }
         if (lastZ[i] !== zIndex) {
           lastZ[i] = zIndex;
           el.style.zIndex = String(zIndex);
@@ -636,14 +899,21 @@ export function TechHalfGlobe({
           ? Math.min(1, happyRemaining / 0.28)
           : 0;
 
+      const overloadRemaining = catOverloadUntilSec - nowSeconds;
+      const overloadEase =
+        !reducedMotion && overloadRemaining > 0 && b <= 0.004
+          ? Math.min(1, overloadRemaining / 0.25)
+          : 0;
+
       const idleSeconds = nowSeconds - lastActivitySec;
       const sleepEase =
         !reducedMotion &&
-        b <= 0.004 &&
-        age >= 1.2 &&
-        !inZoomies &&
-        happyEase <= 0.01 &&
-        idleSeconds >= 40
+          b <= 0.004 &&
+          age >= 1.2 &&
+          !inZoomies &&
+          overloadEase <= 0.01 &&
+          happyEase <= 0.01 &&
+          idleSeconds >= 40
           ? Math.min(1, (idleSeconds - 40) / 1.2)
           : 0;
 
@@ -791,15 +1061,25 @@ export function TechHalfGlobe({
         }
       }
 
-      if (happyEase > 0.01) {
+      if (overloadEase > 0.01) {
+        headLeanX += Math.sin(nowSeconds * 42) * 0.022 * overloadEase;
+        headTilt += Math.sin(nowSeconds * 36) * 7.5 * overloadEase;
+        earLeftDeg = -18 * overloadEase;
+        earRightDeg = 18 * overloadEase;
+      } else if (happyEase > 0.01) {
         earLeftDeg += Math.sin(nowSeconds * 28) * 15 * happyEase;
         earRightDeg += -Math.sin(nowSeconds * 28 + 0.5) * 15 * happyEase;
         headLeanY -= 0.014 * happyEase;
       }
 
-      const sleepEyeOpacity = sleepEase;
-      const happyEyeOpacity = sleepEyeOpacity > 0.05 ? 0 : happyEase;
-      const normalEyeOpacity = Math.max(0, 1 - sleepEyeOpacity - happyEyeOpacity);
+      const dizzyEyeOpacity = overloadEase;
+      const sleepEyeOpacity = dizzyEyeOpacity > 0.05 ? 0 : sleepEase;
+      const happyEyeOpacity =
+        dizzyEyeOpacity > 0.05 || sleepEyeOpacity > 0.05 ? 0 : happyEase;
+      const normalEyeOpacity = Math.max(
+        0,
+        1 - dizzyEyeOpacity - sleepEyeOpacity - happyEyeOpacity
+      );
 
       if (catNormalEyesRef.current) {
         catNormalEyesRef.current.style.opacity = normalEyeOpacity.toFixed(3);
@@ -807,8 +1087,23 @@ export function TechHalfGlobe({
       if (catHappyEyesRef.current) {
         catHappyEyesRef.current.style.opacity = happyEyeOpacity.toFixed(3);
       }
+      if (catDizzyEyesRef.current) {
+        catDizzyEyesRef.current.style.opacity = dizzyEyeOpacity.toFixed(3);
+      }
       if (catSleepEyesRef.current) {
         catSleepEyesRef.current.style.opacity = sleepEyeOpacity.toFixed(3);
+      }
+
+      if (cat429GroupRef.current) {
+        cat429GroupRef.current.style.opacity = overloadEase.toFixed(3);
+        if (overloadEase > 0.01) {
+          const rise =
+            (1 - Math.min(1, Math.max(0, overloadRemaining / 1.55))) * -0.055;
+          cat429GroupRef.current.setAttribute(
+            "transform",
+            `translate(${arriveX.toFixed(4)} ${(arriveY + rise).toFixed(4)})`
+          );
+        }
       }
 
       if (catSleepZGroupRef.current) {
@@ -836,12 +1131,26 @@ export function TechHalfGlobe({
         }
       }
 
-      const tailSway = reducedMotion
+      const tailDt = lastCatSec
+        ? Math.min(0.05, Math.max(0, nowSeconds - lastCatSec))
+        : 0;
+      lastCatSec = nowSeconds;
+      const tailFreq =
+        sleepEase > 0.05
+          ? 0.85
+          : happyEase > 0.05 || inZoomies
+            ? 5.4
+            : 2.15;
+      if (!reducedMotion) {
+        tailWavePhase += tailDt * tailFreq;
+      }
+      const tailAmp = reducedMotion
         ? 0
         : sleepEase > 0.05
-          ? Math.sin(nowSeconds * 1.1) * 3
-          : Math.sin(nowSeconds * (happyEase > 0.1 || inZoomies ? 4.4 : 2.05)) *
-            (happyEase > 0.1 || inZoomies ? 14 : 9);
+          ? 0.048 * (1 - sleepEase * 0.72)
+          : happyEase > 0.05 || inZoomies
+            ? 0.072
+            : 0.048;
       const breath = reducedMotion
         ? 0
         : Math.sin(nowSeconds * (sleepEase > 0.05 ? 1.1 : 1.6));
@@ -878,10 +1187,15 @@ export function TechHalfGlobe({
         `rotate(${earRightDeg.toFixed(2)} 0.315 -1.245)`
       );
 
-      catTailRef.current?.setAttribute(
-        "transform",
-        `rotate(${(tailSway + px * 4).toFixed(2)} 0.73 -0.71)`
+      const tailPaths = buildFluidTailPaths(
+        tailWavePhase,
+        tailAmp,
+        sleepEase,
+        reducedMotion ? 0 : px * 0.032
       );
+      catTailBodyRef.current?.setAttribute("d", tailPaths.bodyD);
+      catTailTipRef.current?.setAttribute("d", tailPaths.tipD);
+      catTailStrokeRef.current?.setAttribute("d", tailPaths.strokeD);
 
       const pawRestTx = arriveX + px * 0.015;
       const pawRestTy = arriveY + breath * 0.01;
@@ -980,7 +1294,7 @@ export function TechHalfGlobe({
 
       const targetSpeed = hoveredIdxRef.current !== null ? 0.12 : 1;
       speedScale += (targetSpeed - speedScale) * Math.min(1, dt * 8);
-      blast += (targetBlast - blast) * Math.min(1, dt * 11);
+      blast += (targetBlast - blast) * Math.min(1, dt * 5.2);
       if (Math.abs(targetBlast - blast) < 0.001) blast = targetBlast;
 
       pointer.sx += (pointer.nx - pointer.sx) * Math.min(1, dt * 6);
@@ -1038,18 +1352,31 @@ export function TechHalfGlobe({
     handleCatPokeRef.current = () => {
       const nowSec = performance.now() / 1000;
       lastActivitySec = nowSec;
-      catHappyUntilSec = Math.max(catHappyUntilSec, nowSec + 1.45);
       catSpinBoost += 2.6;
 
-      while (pokeTimes.length > 0 && nowSec - pokeTimes[0] > 1.6) {
-        pokeTimes.shift();
+      while (spamTimes.length > 0 && nowSec - spamTimes[0] > 3.2) {
+        spamTimes.shift();
       }
-      pokeTimes.push(nowSec);
-      if (pokeTimes.length >= 3) {
+      spamTimes.push(nowSec);
+
+      if (spamTimes.length >= 7) {
+        spamTimes.length = 0;
         pokeTimes.length = 0;
-        catZoomiesStartSec = nowSec;
-        lastZoomieBat = -1;
-        catHappyUntilSec = Math.max(catHappyUntilSec, nowSec + 1.75);
+        catZoomiesStartSec = -1;
+        catHappyUntilSec = 0;
+        catOverloadUntilSec = nowSec + 1.55;
+      } else {
+        catHappyUntilSec = Math.max(catHappyUntilSec, nowSec + 1.45);
+        while (pokeTimes.length > 0 && nowSec - pokeTimes[0] > 1.6) {
+          pokeTimes.shift();
+        }
+        pokeTimes.push(nowSec);
+        if (pokeTimes.length >= 3) {
+          pokeTimes.length = 0;
+          catZoomiesStartSec = nowSec;
+          lastZoomieBat = -1;
+          catHappyUntilSec = Math.max(catHappyUntilSec, nowSec + 1.75);
+        }
       }
 
       if (!rafId) startLoop();
@@ -1122,6 +1449,23 @@ export function TechHalfGlobe({
         ref={containerRef}
         className="relative h-[275px] w-full max-w-5xl sm:h-[400px] lg:h-[430px]"
       >
+        {/* #1 Atmospheric rim / eclipse halo behind both cat and globe */}
+        <div
+          ref={coronaRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute z-[1] rounded-full"
+          style={{
+            left: 0,
+            top: 0,
+            width: 0,
+            height: 0,
+            background:
+              "radial-gradient(circle at 50% 48%, rgba(var(--primary-rgb, 255, 90, 54), 0.14) 38%, rgba(var(--accent-rgb, 117, 106, 159), 0.08) 54%, transparent 74%)",
+            maskImage: "linear-gradient(to bottom, black 38%, transparent 64%)",
+            WebkitMaskImage: "linear-gradient(to bottom, black 38%, transparent 64%)",
+          }}
+        />
+
         {/* Minimal Geometric Cat Peeking Behind the Globe */}
         <svg
           ref={catBackRef}
@@ -1140,18 +1484,24 @@ export function TechHalfGlobe({
 
           <g mask="url(#cat-outside-globe-mask)">
             <g ref={catActorRef}>
-              {/* Tapered sculpted origami tail growing smoothly from arched back */}
-              <g ref={catTailRef}>
-                <polygon
-                  points="0.71,-0.75 0.87,-0.78 0.99,-0.92 1.03,-1.10 0.99,-1.25 1.05,-1.31 1.09,-1.27 1.04,-1.22 1.08,-1.09 1.04,-0.89 0.90,-0.72 0.74,-0.66"
+              {/* Fluid multi-joint S-curve origami tail growing smoothly from arched back */}
+              <g>
+                <path
+                  ref={catTailBodyRef}
+                  d={DEFAULT_TAIL_PATHS.bodyD}
                   fill="#0A0A0D"
+                />
+                <path
+                  ref={catTailTipRef}
+                  d={DEFAULT_TAIL_PATHS.tipD}
+                  fill="var(--primary)"
+                />
+                <path
+                  ref={catTailStrokeRef}
+                  d={DEFAULT_TAIL_PATHS.strokeD}
                   stroke="rgba(255,255,255,0.56)"
                   strokeWidth="0.01"
-                  strokeLinejoin="miter"
-                />
-                <polygon
-                  points="1.00,-1.25 1.05,-1.31 1.09,-1.27 1.04,-1.21"
-                  fill="var(--primary)"
+                  strokeLinejoin="round"
                 />
               </g>
 
@@ -1276,6 +1626,22 @@ export function TechHalfGlobe({
                     />
                   </g>
 
+                  {/* Glitchy dizzy eyes (x x) when poked 7+ times fast (HTTP 429) */}
+                  <g ref={catDizzyEyesRef} style={{ opacity: 0 }}>
+                    <path
+                      d="M -0.044 -1.122 L 0.036 -1.066 M 0.036 -1.122 L -0.044 -1.066"
+                      stroke="var(--primary)"
+                      strokeWidth="0.013"
+                      strokeLinecap="square"
+                    />
+                    <path
+                      d="M 0.202 -1.122 L 0.282 -1.066 M 0.282 -1.122 L 0.202 -1.066"
+                      stroke="var(--primary)"
+                      strokeWidth="0.013"
+                      strokeLinecap="square"
+                    />
+                  </g>
+
                   {/* Calm closed sleeping eyes (- -) when idle */}
                   <g ref={catSleepEyesRef} style={{ opacity: 0 }}>
                     <line
@@ -1331,6 +1697,21 @@ export function TechHalfGlobe({
           className="pointer-events-none absolute z-[28]"
           style={{ left: 0, top: 0, width: 0, height: 0, opacity: 0 }}
         >
+          {/* HTTP 429 rate-limit badge when poked too rapidly */}
+          <g ref={cat429GroupRef} style={{ opacity: 0 }}>
+            <text
+              x="0.49"
+              y="-1.34"
+              fill="var(--primary)"
+              fontFamily="monospace"
+              fontWeight="700"
+              fontSize="0.038"
+              textAnchor="start"
+            >
+              429 TOO MANY PETS
+            </text>
+          </g>
+
           {/* Tiny rising z z Z characters while sleeping */}
           <g ref={catSleepZGroupRef} style={{ opacity: 0 }}>
             {["z", "z", "Z"].map((ch, idx) => (
@@ -1473,11 +1854,10 @@ export function TechHalfGlobe({
               }}
               onClick={() => onSelectSkill?.(pt.name)}
               style={{ left: 0, top: 0, willChange: "transform, opacity" }}
-              className={`group absolute flex h-8 w-8 cursor-pointer items-center justify-center border transition-colors sm:h-10 sm:w-10 ${
-                isHovered
-                  ? "border-primary bg-[#0A0A0C] text-primary shadow-[0_0_16px_rgba(var(--primary-rgb,255,90,54),0.35)]"
-                  : "border-[#27272A] bg-[#0A0A0C]/90 text-white hover:border-primary"
-              }`}
+              className={`group absolute flex h-8 w-8 cursor-pointer items-center justify-center border transition-colors sm:h-10 sm:w-10 ${isHovered
+                ? "border-primary bg-[#0A0A0C] text-primary shadow-[0_0_16px_rgba(var(--primary-rgb,255,90,54),0.35)]"
+                : "border-[#27272A] bg-[#0A0A0C]/90 text-white hover:border-primary"
+                }`}
             >
               <motion.span
                 whileTap={reduceMotion ? undefined : { scale: 0.97 }}

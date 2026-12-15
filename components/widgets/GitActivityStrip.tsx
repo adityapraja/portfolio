@@ -49,6 +49,8 @@ function formatRelativeDate(iso: string): string {
 
 let cachedCommits: CommitEntry[] | null = null;
 let cachedMode: "live" | "cached" | null = null;
+const GIT_CACHE_KEY = "portfolio_git_commits_v1";
+const GIT_CACHE_TTL_MS = 60 * 60 * 1000;
 
 export function GitActivityStrip() {
   const reduceMotion = useReducedMotion() ?? false;
@@ -59,6 +61,25 @@ export function GitActivityStrip() {
 
   useEffect(() => {
     if (cachedMode !== null) return;
+    try {
+      const raw = window.sessionStorage.getItem(GIT_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { data: CommitEntry[]; expiresAt: number };
+        if (Date.now() < parsed.expiresAt && parsed.data.length > 0) {
+          cachedCommits = parsed.data;
+          cachedMode = "live";
+          const raf = window.requestAnimationFrame(() => {
+            setCommits(parsed.data);
+            setSourceMode("live");
+          });
+          return () => window.cancelAnimationFrame(raf);
+        }
+        window.sessionStorage.removeItem(GIT_CACHE_KEY);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
     const controller = new AbortController();
 
     async function loadCommits() {
@@ -99,6 +120,14 @@ export function GitActivityStrip() {
         if (merged.length > 0) {
           cachedCommits = merged;
           cachedMode = "live";
+          try {
+            window.sessionStorage.setItem(
+              GIT_CACHE_KEY,
+              JSON.stringify({ data: merged, expiresAt: Date.now() + GIT_CACHE_TTL_MS })
+            );
+          } catch {
+            // Ignore storage errors
+          }
           setCommits(merged);
           setSourceMode("live");
         } else {

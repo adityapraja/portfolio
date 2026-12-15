@@ -19,7 +19,7 @@ interface LeetCodeStats {
   totals: { all: number; easy: number; medium: number; hard: number };
 }
 
-const STATS_CACHE_TTL_MS = 15 * 60 * 1000;
+const STATS_CACHE_TTL_MS = 60 * 60 * 1000;
 const GH_CACHE_KEY = "portfolio_stats_gh_v1";
 const LC_CACHE_KEY = "portfolio_stats_lc_v1";
 

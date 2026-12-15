@@ -8,8 +8,12 @@ import { copyToClipboard } from "@/lib/clipboard";
 import { PROJECTS, type ProjectItem } from "@/lib/portfolio-data";
 import FolderFloat from "../ui/FolderFloat";
 import { SectionHeader } from "../ui/SectionHeader";
-import { GitActivityStrip } from "../widgets/GitActivityStrip";
 import { TechAsteroidRain } from "../widgets/TechAsteroidRain";
+
+const GitActivityStrip = dynamic(
+  () => import("../widgets/GitActivityStrip").then((m) => m.GitActivityStrip),
+  { ssr: false }
+);
 
 const ProjectArchitectureDiagram = dynamic(
   () =>
@@ -475,7 +479,7 @@ export function ProjectsSection({
         sectionName="projects"
         cursorVisible={asteroidDocked}
         cursorId="projects-heading-cursor"
-        instantOnCursor
+        waitForCursor
       />
 
       {/* Interactive Project Folder (<FolderFloat />) */}
