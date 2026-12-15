@@ -13,6 +13,10 @@ import { ExperienceSection } from "../sections/ExperienceSection";
 import { ContactSection } from "../sections/ContactSection";
 import type { AsteroidOrigin } from "../widgets/TechHalfGlobe";
 import { GlobeAsteroidBridge } from "../widgets/GlobeAsteroidBridge";
+import {
+  SectionSequenceProvider,
+  useSectionSequence,
+} from "../ui/SectionSequence";
 import { smoothScrollTo } from "@/lib/smooth-scroll";
 import {
   applyThemePreset,
@@ -32,6 +36,15 @@ const TerminalModal = dynamic(
 const SECTION_IDS = ["hero", "projects", "skills", "stats", "experience", "contact"] as const;
 
 export function PortfolioShell() {
+  return (
+    <SectionSequenceProvider>
+      <PortfolioShellContent />
+    </SectionSequenceProvider>
+  );
+}
+
+function PortfolioShellContent() {
+  const { skipTo } = useSectionSequence("projects");
   const { scrollYProgress } = useScroll();
   const [highlightedSkill, setHighlightedSkill] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<string>("hero");
@@ -73,9 +86,10 @@ export function PortfolioShell() {
         ? "experience"
         : "hero";
     setActiveSection(normalized);
+    skipTo(normalized);
     scrollLockUntilRef.current = performance.now() + 620;
     smoothScrollTo(id);
-  }, []);
+  }, [skipTo]);
 
   const handleSelectSkill = useCallback(
     (skill: string) => {

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import LogoLoop from "../ui/LogoLoop";
 import { SectionHeader } from "../ui/SectionHeader";
+import { SectionContent } from "../ui/SectionSequence";
 import { TechIcon } from "../ui/TechIcons";
 import { SkillRadarGraph } from "../widgets/SkillRadarGraph";
 import { SKILLS } from "@/lib/portfolio-data";
@@ -49,6 +50,8 @@ export function SkillsSection({
         className="mb-8 text-center"
       />
 
+      <SectionContent sectionId="skills">
+        <>
       {/* React Bits LogoLoop just above the Skill Graph */}
       <div className="mb-8 w-full">
         <LogoLoop
@@ -71,6 +74,8 @@ export function SkillsSection({
         highlightedSkill={highlightedSkill}
         onClearHighlight={onClearHighlight}
       />
+        </>
+      </SectionContent>
     </section>
   );
 }

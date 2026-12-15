@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, useInView, useReducedMotion } from "motion/react";
+import { useSectionSequence } from "./SectionSequence";
 
 interface SectionHeaderProps {
   id: string;
@@ -24,19 +25,24 @@ export function SectionHeader({
   waitForCursor = false,
 }: SectionHeaderProps) {
   const reduceMotion = useReducedMotion() ?? false;
+  const {
+    headerEnabled,
+    headerComplete,
+    startHeader,
+    completeHeader,
+  } = useSectionSequence(sectionName);
   const nameRef = useRef<HTMLSpanElement | null>(null);
   const isInView = useInView(nameRef, { once: true, amount: 0.05 });
   const [typedCharacters, setTypedCharacters] = useState(0);
 
   useEffect(() => {
-    if (reduceMotion) return;
+    if (!headerEnabled || headerComplete || !isInView) return;
+    if (waitForCursor && !cursorVisible) return;
 
-    if (waitForCursor) {
-      if (!cursorVisible) {
-        const resetRaf = window.requestAnimationFrame(() => setTypedCharacters(0));
-        return () => window.cancelAnimationFrame(resetRaf);
-      }
-    } else if (!isInView) {
+    startHeader();
+
+    if (reduceMotion) {
+      completeHeader();
       return;
     }
 
@@ -49,6 +55,7 @@ export function SectionHeader({
           setTypedCharacters(count);
           if (count >= sectionName.length) {
             window.clearInterval(intervalId);
+            completeHeader();
           }
         }, CHAR_TYPING_MS);
       },
@@ -59,17 +66,29 @@ export function SectionHeader({
       window.clearTimeout(delayId);
       window.clearInterval(intervalId);
     };
-  }, [cursorVisible, isInView, reduceMotion, sectionName, waitForCursor]);
+  }, [
+    completeHeader,
+    cursorVisible,
+    headerComplete,
+    headerEnabled,
+    isInView,
+    reduceMotion,
+    sectionName,
+    startHeader,
+    waitForCursor,
+  ]);
 
-  const visibleCount = reduceMotion
-    ? sectionName.length
-    : waitForCursor && !cursorVisible
-      ? 0
-      : typedCharacters;
+  const visibleCount =
+    headerComplete || (reduceMotion && headerEnabled)
+      ? sectionName.length
+      : !headerEnabled || (waitForCursor && !cursorVisible)
+        ? 0
+        : typedCharacters;
+  const showCursor = headerEnabled && (cursorVisible || reduceMotion);
 
   return (
     <motion.div
-      initial={reduceMotion ? false : { opacity: 0, y: 14 }}
+      initial={{ opacity: 0, y: 14 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.05 }}
       transition={{ duration: reduceMotion ? 0 : 0.32 }}
@@ -95,7 +114,7 @@ export function SectionHeader({
             <span
               id={cursorId}
               className={`ml-0.5 inline-block h-[0.78em] w-[0.48em] translate-y-[0.06em] bg-primary ${
-                cursorVisible || reduceMotion
+                showCursor
                   ? "animate-cursor-blink opacity-100"
                   : "opacity-0"
               }`}

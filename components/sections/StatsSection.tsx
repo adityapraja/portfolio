@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { PROFILE } from "@/lib/portfolio-data";
 import { SectionHeader } from "../ui/SectionHeader";
+import { SectionContent, useSectionSequence } from "../ui/SectionSequence";
 
 interface GitHubStats {
   publicRepos: number;
@@ -56,6 +57,7 @@ const FALLBACK_GITHUB_REPOS = [
 
 export function StatsSection() {
   const reduceMotion = useReducedMotion() ?? false;
+  const { headerComplete } = useSectionSequence("stats");
   const sectionRef = useRef<HTMLElement | null>(null);
   const [gh, setGh] = useState<GitHubStats | null>(null);
   const [ghState, setGhState] = useState<"syncing" | "live" | "offline">("syncing");
@@ -64,6 +66,8 @@ export function StatsSection() {
   const [lcState, setLcState] = useState<"syncing" | "live" | "offline">("syncing");
 
   useEffect(() => {
+    if (!headerComplete) return;
+
     const controller = new AbortController();
     let started = false;
 
@@ -273,7 +277,7 @@ export function StatsSection() {
       observer.disconnect();
       controller.abort();
     };
-  }, []);
+  }, [headerComplete]);
 
   const lcBuckets = lc
     ? [
@@ -313,6 +317,7 @@ export function StatsSection() {
     >
       <SectionHeader id="stats-heading" sectionName="stats" />
 
+      <SectionContent sectionId="stats">
       <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-2">
         {/* GitHub Stats Panel */}
         <motion.article
@@ -556,6 +561,7 @@ export function StatsSection() {
           </div>
         </motion.article>
       </div>
+      </SectionContent>
     </section>
   );
 }

@@ -8,6 +8,7 @@ import { copyToClipboard } from "@/lib/clipboard";
 import { PROJECTS, type ProjectItem } from "@/lib/portfolio-data";
 import FolderFloat from "../ui/FolderFloat";
 import { SectionHeader } from "../ui/SectionHeader";
+import { SectionContent } from "../ui/SectionSequence";
 import { TechAsteroidRain } from "../widgets/TechAsteroidRain";
 
 const GitActivityStrip = dynamic(
@@ -482,6 +483,8 @@ export function ProjectsSection({
         waitForCursor
       />
 
+      <SectionContent sectionId="projects">
+        <>
       {/* Interactive Project Folder (<FolderFloat />) */}
       <div className="flex flex-col items-center justify-center pt-16 pb-6">
         <FolderFloat
@@ -584,6 +587,8 @@ export function ProjectsSection({
           />
         )}
       </AnimatePresence>
+        </>
+      </SectionContent>
     </section>
   );
 }

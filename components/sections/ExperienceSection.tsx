@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { EDUCATION, EXPERIENCE_ROLES } from "@/lib/portfolio-data";
 import { SectionHeader } from "../ui/SectionHeader";
+import { SectionContent } from "../ui/SectionSequence";
 import { FastfetchCard } from "../widgets/FastfetchCard";
 import { TimelineAsteroidRail } from "../widgets/TimelineAsteroidRail";
 
@@ -44,6 +45,7 @@ export function ExperienceSection() {
     >
       <SectionHeader id="experience-heading" sectionName="experience" />
 
+      <SectionContent sectionId="experience">
       <div className="mx-auto flex max-w-2xl flex-col gap-4">
         {/* Education Card */}
         <motion.article
@@ -188,6 +190,7 @@ export function ExperienceSection() {
         {/* Fastfetch System Summary + LinkedIn & Resume Actions */}
         <FastfetchCard />
       </div>
+      </SectionContent>
     </section>
   );
 }

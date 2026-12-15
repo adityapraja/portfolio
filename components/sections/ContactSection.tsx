@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { PROFILE } from "@/lib/portfolio-data";
 import { copyToClipboard } from "@/lib/clipboard";
 import { SectionHeader } from "../ui/SectionHeader";
+import { SectionContent } from "../ui/SectionSequence";
 
 const TOPICS = ["Internship / Role", "Collaboration", "General"] as const;
 
@@ -201,6 +202,7 @@ export function ContactSection() {
     >
       <SectionHeader id="contact-heading" sectionName="contact" />
 
+      <SectionContent sectionId="contact">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
         {/* Direct Channels */}
         <motion.div
@@ -466,6 +468,7 @@ export function ContactSection() {
           </div>
         </motion.form>
       </div>
+      </SectionContent>
     </section>
   );
 }
